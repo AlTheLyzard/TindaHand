@@ -6,7 +6,7 @@ import { useQuickAdd } from "@/state/quick-add";
 import { useSettings } from "@/state/settings";
 import type { TransactionRecord } from "@/types/transactions";
 import type { TransactionSources } from "@/utils/transactions";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 
 export function useTransactions() {
@@ -93,11 +93,14 @@ export function useTransactions() {
   // ── Confirmed (real API) path: fetch from backend on revision bump ──────
   // May-Ari sees all transactions; we also resolve kaheraId → kaheraName so she
   // can see which Kahera recorded each transaction in the metadata line.
-  const cashiers = useMemo(
-    () => (ledgerOwnerId ? settings.cashiers(ledgerOwnerId) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ledgerOwnerId, settings],
-  );
+  // NOTE: settings.cashiers() is called inside the effect (not as a dep) because
+  // useSettings() returns a new reference on every render — putting it in the dep
+  // array causes an infinite fetch loop. We read the cashier list at fetch time,
+  // which is correct: the list is stable in practice and re-fetched on focus anyway.
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const ledgerOwnerIdRef = useRef(ledgerOwnerId);
+  ledgerOwnerIdRef.current = ledgerOwnerId;
   useEffect(() => {
     if (!confirmedMode) return;
     let active = true;
@@ -107,13 +110,16 @@ export function useTransactions() {
       .then((rows) => {
         if (!active) return;
         // Attach kaheraName to each row that carries a kaheraId.
-        // This is a client-side join: cashier names live in the settings store
-        // and the backend only sends back kaheraId on each transaction.
-        const enriched: TransactionRecord[] = cashiers.length === 0
+        // Read the cashier list at resolve time via ref to avoid stale closure
+        // without adding settings to the dep array (which would cause re-fetch loops).
+        const currentCashiers = ledgerOwnerIdRef.current
+          ? settingsRef.current.cashiers(ledgerOwnerIdRef.current)
+          : [];
+        const enriched: TransactionRecord[] = currentCashiers.length === 0
           ? rows
           : rows.map(row => {
               if (!row.kaheraId) return row;
-              const cashier = cashiers.find(c => c.id === row.kaheraId);
+              const cashier = currentCashiers.find(c => c.id === row.kaheraId);
               return cashier ? { ...row, kaheraName: cashier.name } : row;
             });
         setApiState({ rows: enriched, loading: false, error: "" });
@@ -125,7 +131,7 @@ export function useTransactions() {
     return () => {
       active = false;
     };
-  }, [confirmedMode, operator?.operatorId, revision, cashiers]);
+  }, [confirmedMode, operator?.operatorId, revision]);
 
   // Re-fetch when the screen comes back into focus (e.g. after recording a sale).
   // For the confirmed path, bump revision so the API effect re-fires.
