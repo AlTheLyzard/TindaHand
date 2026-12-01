@@ -3,6 +3,7 @@ import { getTransactions, readTransactions } from "@/services/transactions";
 import { useAuthFlow } from "@/state/auth-flow";
 import { useInventory } from "@/state/inventory";
 import { useQuickAdd } from "@/state/quick-add";
+import { useSettings } from "@/state/settings";
 import type { TransactionRecord } from "@/types/transactions";
 import type { TransactionSources } from "@/utils/transactions";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -12,6 +13,7 @@ export function useTransactions() {
   const { owner, deviceSession } = useAuthFlow();
   const { store } = useInventory();
   const { transactionLedgerForOwner } = useQuickAdd();
+  const settings = useSettings();
   const operator = deviceSession?.role === "operator" ? deviceSession : null;
   // Both POS sales and ledger records are stamped with the owner's ID as ownerId,
   // regardless of whether Kahera or May-Ari recorded them.  Always filter by the
@@ -89,6 +91,13 @@ export function useTransactions() {
   }, [ledgerOwnerId, confirmedMode, source]);
 
   // ── Confirmed (real API) path: fetch from backend on revision bump ──────
+  // May-Ari sees all transactions; we also resolve kaheraId → kaheraName so she
+  // can see which Kahera recorded each transaction in the metadata line.
+  const cashiers = useMemo(
+    () => (ledgerOwnerId ? settings.cashiers(ledgerOwnerId) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ledgerOwnerId, settings],
+  );
   useEffect(() => {
     if (!confirmedMode) return;
     let active = true;
@@ -96,7 +105,18 @@ export function useTransactions() {
     setApiState(prev => ({ ...prev, loading: true, error: "" }));
     void getTransactions({ kaheraId })
       .then((rows) => {
-        if (active) setApiState({ rows, loading: false, error: "" });
+        if (!active) return;
+        // Attach kaheraName to each row that carries a kaheraId.
+        // This is a client-side join: cashier names live in the settings store
+        // and the backend only sends back kaheraId on each transaction.
+        const enriched: TransactionRecord[] = cashiers.length === 0
+          ? rows
+          : rows.map(row => {
+              if (!row.kaheraId) return row;
+              const cashier = cashiers.find(c => c.id === row.kaheraId);
+              return cashier ? { ...row, kaheraName: cashier.name } : row;
+            });
+        setApiState({ rows: enriched, loading: false, error: "" });
       })
       .catch(() => {
         if (active)
@@ -105,7 +125,7 @@ export function useTransactions() {
     return () => {
       active = false;
     };
-  }, [confirmedMode, operator?.operatorId, revision]);
+  }, [confirmedMode, operator?.operatorId, revision, cashiers]);
 
   // Re-fetch when the screen comes back into focus (e.g. after recording a sale).
   // For the confirmed path, bump revision so the API effect re-fires.

@@ -23,7 +23,8 @@ export function transactionMetadata(record: TransactionRecord) {
   const time = date.toLocaleTimeString('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
   const method = record.paymentMethod === 'gcash' ? 'GCash' : record.paymentMethod === 'cash' ? 'Cash' : record.paymentMethod === 'split' ? 'Split'
     : record.type === 'customerDebt' || record.type === 'storeDebt' ? 'Debt recorded' : 'Method not recorded';
-  return `${day}, ${time} • ${method}`;
+  const recorder = record.kaheraName ? ` • By: ${record.kaheraName}` : '';
+  return `${day}, ${time} • ${method}${recorder}`;
 }
 /** Format integer parts directly: no floating-point money arithmetic. */
 export function transactionAmount(record: Pick<TransactionRecord, 'amountCentavos' | 'direction'>) {
