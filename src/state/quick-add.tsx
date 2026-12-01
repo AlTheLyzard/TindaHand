@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { quickAddSeed } from '@/data/quick-add';
 import { createQuickAddService } from '@/services/quick-add';
-import { createPayable } from '@/services/payables';
+import { createPayable, createPayablePayment } from '@/services/payables';
 import { createExpense } from '@/services/expenses';
 import { useAuthFlow } from '@/state/auth-flow';
 import { useStoreOwner } from '@/hooks/use-store-owner';
@@ -167,6 +167,20 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
   }
   async function confirmPayablePayment(token: string, debtId: string, amount: string) {
     if (deviceSession?.role === 'operator') throw new Error('Payables are only available to the May-Ari.');
+    if (!MOCK_AUTH_ENABLED && owner?.mode === 'confirmed') {
+      const amountCentavos = Math.round(parseFloat(amount) * 100);
+      const result = await createPayablePayment({ debtId, amountCentavos, occurredAt: new Date().toISOString() });
+      const payment: PayablePayment = {
+        id: String(result.id),
+        ownerId: owner.id,
+        debtId: String(result.debtId),
+        amountCentavos: result.amountCentavos,
+        occurredAt: result.occurredAt,
+      };
+      setRevision(previous => previous + 1);
+      setPayableFeedback({ ownerId: owner.id, message: 'Payment recorded. Debt balance updated.' });
+      return payment;
+    }
     const payment = service.confirmPayablePayment(owner, token, debtId, amount);
     setRevision(previous => previous + 1);
     setPayableFeedback({ ownerId: payment.ownerId, message: 'Payment recorded. Debt balance updated.' });

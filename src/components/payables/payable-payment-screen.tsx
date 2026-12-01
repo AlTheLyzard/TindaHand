@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
-import { Keyboard, Text, View, type TextInputInstance } from 'react-native';
+import { ActivityIndicator, Keyboard, Text, View, type TextInputInstance } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { InventoryFrame } from '@/components/inventory/inventory-ui';
 import { QuickAddField, quickAddColors } from '@/components/dashboard/quick-add-ui';
@@ -31,8 +31,9 @@ export function PayablePaymentScreen() {
   const { payables: localPayables, confirmPayablePayment } = useQuickAdd();
   const { owner } = useAuthFlow();
   const confirmedMode = owner?.mode === 'confirmed';
-  const { ledger: apiPayables } = useApiPayables(confirmedMode ? owner?.id : undefined);
+  const { ledger: apiPayables, loading: apiLoading } = useApiPayables(confirmedMode ? owner?.id : undefined);
   const payables = confirmedMode ? apiPayables : localPayables;
+  const loading = confirmedMode && apiLoading;
   const { setSearchQuery } = usePayableDraft();
   const debt = payables.debts.find(row => row.id === debtId);
   const [amount, setAmount] = useState('');
@@ -134,7 +135,9 @@ export function PayablePaymentScreen() {
   </>;
 
   return <InventoryFrame title="Record Payment" back inlineTitle onBack={() => back()} overlay={overlay} onNavigate={action => { if (!busy.current) action(); }}>
-    {!debt || !balance || outstanding === 0 ? <View className="gap-4 rounded-card bg-white p-5">
+    {loading ? <View className="items-center justify-center p-10">
+      <ActivityIndicator size="large" />
+    </View> : !debt || !balance || outstanding === 0 ? <View className="gap-4 rounded-card bg-white p-5">
       <Text className=" type-micro-financial-rate text-brand">{debt ? 'This debt is fully paid.' : 'This debt is not available.'}</Text>
       <Button onPress={() => back(debt ? 'paid' : 'unpaid')}>Back to Account Balances</Button>
     </View> : <View className="gap-6" pointerEvents={saving ? 'none' : 'auto'}>
