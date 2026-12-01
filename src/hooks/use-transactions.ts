@@ -3,17 +3,15 @@ import { getTransactions, readTransactions } from "@/services/transactions";
 import { useAuthFlow } from "@/state/auth-flow";
 import { useInventory } from "@/state/inventory";
 import { useQuickAdd } from "@/state/quick-add";
-import { useSettings } from "@/state/settings";
 import type { TransactionRecord } from "@/types/transactions";
 import type { TransactionSources } from "@/utils/transactions";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFocusEffect } from "expo-router";
 
 export function useTransactions() {
   const { owner, deviceSession } = useAuthFlow();
   const { store } = useInventory();
   const { transactionLedgerForOwner } = useQuickAdd();
-  const settings = useSettings();
   const operator = deviceSession?.role === "operator" ? deviceSession : null;
   // Both POS sales and ledger records are stamped with the owner's ID as ownerId,
   // regardless of whether Kahera or May-Ari recorded them.  Always filter by the
@@ -91,16 +89,6 @@ export function useTransactions() {
   }, [ledgerOwnerId, confirmedMode, source]);
 
   // ── Confirmed (real API) path: fetch from backend on revision bump ──────
-  // May-Ari sees all transactions; we also resolve kaheraId → kaheraName so she
-  // can see which Kahera recorded each transaction in the metadata line.
-  // NOTE: settings.cashiers() is called inside the effect (not as a dep) because
-  // useSettings() returns a new reference on every render — putting it in the dep
-  // array causes an infinite fetch loop. We read the cashier list at fetch time,
-  // which is correct: the list is stable in practice and re-fetched on focus anyway.
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
-  const ledgerOwnerIdRef = useRef(ledgerOwnerId);
-  ledgerOwnerIdRef.current = ledgerOwnerId;
   useEffect(() => {
     if (!confirmedMode) return;
     let active = true;
@@ -108,21 +96,7 @@ export function useTransactions() {
     setApiState(prev => ({ ...prev, loading: true, error: "" }));
     void getTransactions({ kaheraId })
       .then((rows) => {
-        if (!active) return;
-        // Attach kaheraName to each row that carries a kaheraId.
-        // Read the cashier list at resolve time via ref to avoid stale closure
-        // without adding settings to the dep array (which would cause re-fetch loops).
-        const currentCashiers = ledgerOwnerIdRef.current
-          ? settingsRef.current.cashiers(ledgerOwnerIdRef.current)
-          : [];
-        const enriched: TransactionRecord[] = currentCashiers.length === 0
-          ? rows
-          : rows.map(row => {
-              if (!row.kaheraId) return row;
-              const cashier = currentCashiers.find(c => c.id === row.kaheraId);
-              return cashier ? { ...row, kaheraName: cashier.name } : row;
-            });
-        setApiState({ rows: enriched, loading: false, error: "" });
+        if (active) setApiState({ rows, loading: false, error: "" });
       })
       .catch(() => {
         if (active)

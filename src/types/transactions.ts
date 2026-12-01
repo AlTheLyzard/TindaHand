@@ -25,10 +25,6 @@ export type TransactionRecord = {
   saleTotalCentavos?: number;
   amountReceivedCentavos?: number;
   outstandingCentavos?: number;
-  /** ID of the Kahera who recorded this transaction (null = recorded by May-Ari). */
-  kaheraId?: string | null;
-  /** Display name of the Kahera, resolved client-side from the cashier list. */
-  kaheraName?: string | null;
 };
 export type TransactionCategory = 'all' | TransactionType;
 export type TransactionFilterMethod = 'all' | TransactionMethod | 'kulang';
