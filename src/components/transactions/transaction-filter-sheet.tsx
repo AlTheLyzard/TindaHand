@@ -8,6 +8,7 @@ import { ResizableSheet } from '@/components/ui/resizable-sheet';
 import { PosIcon } from '@/components/pos/pos-icon';
 import tokens from '@/constants/design-tokens.json';
 import { transactionMethods } from '@/data/transactions';
+import type { Cashier } from '@/types/settings';
 import type { TransactionCategory, TransactionFilters, TransactionSortOrder } from '@/types/transactions';
 import { inclusiveCalendarDays, selectCalendarRange, type CalendarSelection } from '@/utils/calendar';
 import { formatCalendarDate, validCalendarDate } from '@/utils/date';
@@ -187,14 +188,20 @@ function TransactionDateRangeModal({ value, initialPreset, onApply, onReset, onC
 }
 
 /** Draft filter changes are committed only by Apply Filter; closing discards them. */
-export function TransactionFilterSheet({ applied, appliedCategory, appliedSort, categories, onApply, onClose }: {
+export function TransactionFilterSheet({ applied, appliedCategory, appliedSort, appliedKaheraId, categories, cashiers, onApply, onClose }: {
   applied: TransactionFilters; appliedCategory: TransactionCategory; appliedSort: TransactionSortOrder;
+  appliedKaheraId?: string;
   categories: readonly { value: TransactionCategory; label: string }[];
-  onApply: (filters: TransactionFilters, category: TransactionCategory, sort: TransactionSortOrder) => void; onClose: () => void;
+  /** When provided (owner view only), shows a "Recorded by" Kahera filter. */
+  cashiers?: readonly Cashier[];
+  onApply: (filters: TransactionFilters, category: TransactionCategory, sort: TransactionSortOrder, kaheraId?: string) => void; onClose: () => void;
 }) {
   const [draft, setDraft] = useState(() => ({ ...applied }));
   const [draftCategory, setDraftCategory] = useState(appliedCategory);
   const [draftSort, setDraftSort] = useState(appliedSort);
+  const [draftKaheraId, setDraftKaheraId] = useState(appliedKaheraId ?? 'all');
+  const [kahераOpen, setKaheraOpen] = useState(false);
+  const kaheraTrigger = useRef<ViewInstance>(null);
   const [open, setOpen] = useState(true);
   const [calendar, setCalendar] = useState(false);
   const [calendarPreset, setCalendarPreset] = useState<DatePreset>('custom');
@@ -204,9 +211,9 @@ export function TransactionFilterSheet({ applied, appliedCategory, appliedSort, 
   const typeTrigger = useRef<ViewInstance>(null);
   const insets = useSafeAreaInsets();
   const error = transactionFilterError(draft);
-  const dismiss = () => { Keyboard.dismiss(); setSortOpen(false); setTypeOpen(false); setOpen(false); };
+  const dismiss = () => { Keyboard.dismiss(); setSortOpen(false); setTypeOpen(false); setKaheraOpen(false); setOpen(false); };
   const openCalendar = (preset?: DatePreset) => {
-    Keyboard.dismiss(); setSortOpen(false); setTypeOpen(false);
+    Keyboard.dismiss(); setSortOpen(false); setTypeOpen(false); setKaheraOpen(false);
     setCalendarPreset(preset ?? datePreset({ from: draft.from, to: draft.to }) ?? 'custom');
     setCalendar(true);
   };
@@ -223,7 +230,15 @@ export function TransactionFilterSheet({ applied, appliedCategory, appliedSort, 
     if (type) summary.push({ key: 'type', label: type.label, onRemove: () => setDraftCategory('all') });
   }
   if (draftSort !== 'newest') summary.push({ key: 'sort', label: 'Oldest to newest', onRemove: () => setDraftSort('newest') });
+  if (draftKaheraId !== 'all') {
+    const kahera = cashiers?.find(c => c.id === draftKaheraId);
+    if (kahera) summary.push({ key: 'kahera', label: `By: ${kahera.name}`, onRemove: () => setDraftKaheraId('all') });
+  }
   const categoryOptions: readonly DropdownOption<TransactionCategory>[] = categories;
+  const kaheraOptions: readonly DropdownOption<string>[] = [
+    { value: 'all', label: 'All cashiers' },
+    ...(cashiers ?? []).map(c => ({ value: c.id, label: c.name })),
+  ];
 
   return <MotionModal visible={open} sheet statusBarTranslucent navigationBarTranslucent
     backdropColor={tokens.overlay.navySoft} onHidden={onClose}
@@ -242,11 +257,11 @@ export function TransactionFilterSheet({ applied, appliedCategory, appliedSort, 
               {!!error && <Text accessibilityRole="alert" style={{ fontFamily: tokens.typography.weights.regular, fontSize: tokens.typography.microCaption.fontSize, color: tokens.color.errorBase }}>{error}</Text>}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ flex: 1 }}><Button compact variant="text" onPress={() => {
-                  Keyboard.dismiss(); setSortOpen(false); setTypeOpen(false);
-                  setDraft(emptyTransactionFilters()); setDraftCategory('all'); setDraftSort('newest');
+                  Keyboard.dismiss(); setSortOpen(false); setTypeOpen(false); setKaheraOpen(false);
+                  setDraft(emptyTransactionFilters()); setDraftCategory('all'); setDraftSort('newest'); setDraftKaheraId('all');
                 }}>Reset</Button></View>
                 <View style={{ flex: 2 }}><Button compact disabled={!!error} textStyle={{ fontFamily: tokens.typography.weights.semibold, fontSize: tokens.typography.labelNav.fontSize, lineHeight: tokens.typography.labelNav.lineHeight }} onPress={() => {
-                  if (!error) { onApply({ ...draft }, draftCategory, draftSort); dismiss(); }
+                  if (!error) { onApply({ ...draft }, draftCategory, draftSort, draftKaheraId === 'all' ? undefined : draftKaheraId); dismiss(); }
                 }}>Apply Filter</Button></View>
               </View>
             </View>}>
@@ -257,16 +272,22 @@ export function TransactionFilterSheet({ applied, appliedCategory, appliedSort, 
 
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
                 <DropdownField label="Sort by" required={false} value={draftSort} options={sortOptions}
-                  onChange={setDraftSort} open={sortOpen} onOpenChange={setSortOpen} onBeforeToggle={() => setTypeOpen(false)}
+                  onChange={setDraftSort} open={sortOpen} onOpenChange={setSortOpen} onBeforeToggle={() => { setTypeOpen(false); setKaheraOpen(false); }}
                   style={{ flex: 1, zIndex: sortOpen ? 40 : 10 }} triggerRef={sortTrigger} menuTestID="transaction-sort-options"
                   optionTestIDPrefix="transaction-sort-" renderMenu={options => <InventoryPopover visible={sortOpen} anchorRef={sortTrigger}
                     label="Sort by options" onClose={() => setSortOpen(false)} testID="transaction-sort-options">{options}</InventoryPopover>} />
                 <DropdownField label="Type" required={false} value={draftCategory} options={categoryOptions}
-                  onChange={setDraftCategory} open={typeOpen} onOpenChange={setTypeOpen} onBeforeToggle={() => setSortOpen(false)}
+                  onChange={setDraftCategory} open={typeOpen} onOpenChange={setTypeOpen} onBeforeToggle={() => { setSortOpen(false); setKaheraOpen(false); }}
                   style={{ flex: 1, zIndex: typeOpen ? 40 : 10 }} triggerRef={typeTrigger} menuTestID="transaction-type-options"
                   optionTestIDPrefix="transaction-type-" renderMenu={options => <InventoryPopover visible={typeOpen} anchorRef={typeTrigger}
                     label="Type options" onClose={() => setTypeOpen(false)} testID="transaction-type-options">{options}</InventoryPopover>} />
               </View>
+
+              {cashiers && cashiers.length > 0 && <DropdownField label="Recorded by" required={false} value={draftKaheraId} options={kaheraOptions}
+                onChange={setDraftKaheraId} open={kahераOpen} onOpenChange={setKaheraOpen} onBeforeToggle={() => { setSortOpen(false); setTypeOpen(false); }}
+                style={{ zIndex: kahераOpen ? 40 : 10 }} triggerRef={kaheraTrigger} menuTestID="transaction-kahera-options"
+                optionTestIDPrefix="transaction-kahera-" renderMenu={options => <InventoryPopover visible={kahераOpen} anchorRef={kaheraTrigger}
+                  label="Recorded by options" onClose={() => setKaheraOpen(false)} testID="transaction-kahera-options">{options}</InventoryPopover>} />}
 
               <View style={{ gap: 6 }}>
                 <Text style={sectionLabel}>Payment method</Text>

@@ -8,7 +8,8 @@ import type { TransactionSources } from "@/utils/transactions";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFocusEffect } from "expo-router";
 
-export function useTransactions() {
+/** Optional kaheraIdFilter: May-Ari can filter the confirmed API fetch to one Kahera's transactions. */
+export function useTransactions(kaheraIdFilter?: string) {
   const { owner, deviceSession } = useAuthFlow();
   const { store } = useInventory();
   const { transactionLedgerForOwner } = useQuickAdd();
@@ -92,7 +93,9 @@ export function useTransactions() {
   useEffect(() => {
     if (!confirmedMode) return;
     let active = true;
-    const kaheraId = operator?.operatorId ?? undefined;
+    // Kahera always sees only her own transactions (operatorId takes precedence).
+    // May-Ari can optionally filter by a specific Kahera via kaheraIdFilter.
+    const kaheraId = operator?.operatorId ?? kaheraIdFilter ?? undefined;
     setApiState(prev => ({ ...prev, loading: true, error: "" }));
     void getTransactions({ kaheraId })
       .then((rows) => {
@@ -105,7 +108,7 @@ export function useTransactions() {
     return () => {
       active = false;
     };
-  }, [confirmedMode, operator?.operatorId, revision]);
+  }, [confirmedMode, operator?.operatorId, kaheraIdFilter, revision]);
 
   // Re-fetch when the screen comes back into focus (e.g. after recording a sale).
   // For the confirmed path, bump revision so the API effect re-fires.

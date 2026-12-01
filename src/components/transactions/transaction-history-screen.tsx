@@ -2,6 +2,8 @@ import { KeyboardViewport as KeyboardAvoidingView } from '@/components/ui/keyboa
 import { SearchBar } from '@/components/ui/search-bar';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
+import { useSettings } from '@/state/settings';
+import { useAuthFlow } from '@/state/auth-flow';
 import { FlatList, Keyboard, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DashboardNavigation } from '@/components/dashboard/dashboard-navigation';
@@ -53,7 +55,23 @@ function TransactionSkeleton() {
 }
 
 export function TransactionHistoryScreen({ operator = false }: { operator?: boolean }) {
-  const { rows, loading, error, retry } = useTransactions();
+  const { owner } = useAuthFlow();
+  const settings = useSettings();
+  // Derive cashier list for May-Ari's "Recorded by" filter. Only computed when
+  // owner view is active; useMemo re-runs when the settings snapshot changes.
+  // IMPORTANT: Never put cashiers (or any useSettings() derived value) in a
+  // useEffect dep array — it triggers on every render (useSyncExternalStore) →
+  // infinite re-fetch loop. Use as a render-time value only.
+  const cashiers = useMemo(
+    () => (!operator && owner?.id ? settings.cashiers(owner.id) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // settings changes identity on every render (useSyncExternalStore), so we
+    // intentionally track only owner.id here and read settings.cashiers inline.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [operator, owner?.id, settings],
+  );
+  const [kaheraId, setKaheraId] = useState<string | undefined>(undefined);
+  const { rows, loading, error, retry } = useTransactions(kaheraId);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<TransactionCategory>('all');
   const [sortOrder, setSortOrder] = useState<TransactionSortOrder>('newest');
@@ -69,7 +87,7 @@ export function TransactionHistoryScreen({ operator = false }: { operator?: bool
     return sortOrder === 'newest' ? result : result.sort((a, b) =>
       Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }, [rows, query, category, filters, sortOrder]);
-  const hasFilters = !!filters.from || !!filters.to || filters.paymentMethod !== 'all' || category !== 'all' || sortOrder !== 'newest';
+  const hasFilters = !!filters.from || !!filters.to || filters.paymentMethod !== 'all' || category !== 'all' || sortOrder !== 'newest' || !!kaheraId;
   const pageKey = JSON.stringify([query, category, filters, sortOrder, filtered.map(record => record.id)]);
   const [pageState, setPageState] = useState<{ key: string; index: number }>({ key: '', index: 0 });
   const pageCount = Math.max(1, Math.ceil(filtered.length / transactionPageSize));
@@ -82,7 +100,7 @@ export function TransactionHistoryScreen({ operator = false }: { operator?: bool
   // - UI State to Wire: Calculate page count from server total and handle page loading/errors
   const pageRows = filtered.slice(pageIndex * transactionPageSize, (pageIndex + 1) * transactionPageSize);
   const moveToTop = () => list.current?.scrollToOffset({ offset: 0, animated: false });
-  const reset = () => { Keyboard.dismiss(); setQuery(''); setCategory('all'); setSortOrder('newest'); setFilters(emptyTransactionFilters()); moveToTop(); };
+  const reset = () => { Keyboard.dismiss(); setQuery(''); setCategory('all'); setSortOrder('newest'); setFilters(emptyTransactionFilters()); setKaheraId(undefined); moveToTop(); };
   const goToPage = (index: number) => {
     setPageState({ key: pageKey, index });
     Keyboard.dismiss();
@@ -136,8 +154,9 @@ export function TransactionHistoryScreen({ operator = false }: { operator?: bool
         onPos={() => router.navigate(operator ? '/operator-pos' : '/owner-pos')} onUnavailable={() => {}} />
     </View>
     {filterOpen && <TransactionFilterSheet applied={filters} appliedCategory={category} appliedSort={sortOrder}
-      categories={categories} onClose={() => setFilterOpen(false)} onApply={(value, nextCategory, nextSort) => {
-        setFilters(value); setCategory(nextCategory); setSortOrder(nextSort); moveToTop();
+      appliedKaheraId={kaheraId} cashiers={cashiers}
+      categories={categories} onClose={() => setFilterOpen(false)} onApply={(value, nextCategory, nextSort, nextKaheraId) => {
+        setFilters(value); setCategory(nextCategory); setSortOrder(nextSort); setKaheraId(nextKaheraId); moveToTop();
       }} />}
   </SafeAreaView>;
 }
