@@ -9,6 +9,7 @@ import { useAuthFlow } from '@/state/auth-flow';
 import { useProfileSnapshot } from '@/hooks/use-owner-profile';
 import { useSettings } from '@/state/settings';
 import { ProfileAvatar } from './profile-avatar';
+import { MotionRegion } from '@/components/ui/motion-content';
 
 export { ProfileAvatar } from './profile-avatar';
 export function OwnerProfileAvatar(props: ComponentProps<typeof ProfileAvatar>) {
@@ -47,7 +48,7 @@ export function AccountBadge({ status }: { status: 'Owner' | 'May-Ari' | 'Kahera
   </View>;
 }
 export function ProfileError({ message, retry }: { message: string; retry?: () => void }) {
-  return <View className="gap-3 py-3"><Text accessibilityRole="alert" accessibilityLiveRegion="polite" className=" type-micro-caption leading-[18px] text-error-base">{message}</Text>{retry && <Button variant="secondary" onPress={retry}>Retry</Button>}</View>;
+  return <MotionRegion className="gap-3 py-3"><Text accessibilityRole="alert" accessibilityLiveRegion="polite" className=" type-micro-caption leading-[18px] text-error-base">{message}</Text>{retry && <Button variant="secondary" onPress={retry}>Retry</Button>}</MotionRegion>;
 }
 export function ProfileUnavailable({ loading, error, retry }: { loading: boolean; error?: string; retry: () => void }) {
   if (loading) return <Skeleton label="Loading profile">

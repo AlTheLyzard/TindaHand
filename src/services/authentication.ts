@@ -540,6 +540,23 @@ export function createAuthenticationService(
           )
         : { ok: false, message: "An unlocked Owner session is required." };
     },
+    async setOperatorPermissions({ operatorId, permissions }) {
+      // TODO(backend): Replace the mock adapter with the authenticated bulk permission endpoint.
+      // - Method/Action: PATCH / Update operator permissions
+      // - Expected Input/Payload: { operatorId, permissions }; actor/store derive from session
+      // - Expected Response: Canonical capability list and updated authorization revision
+      // - UI State to Wire: Refresh capability gates and operator settings after confirmation
+      const owner = authorizedOwner();
+      const sessionId = live()?.id;
+      return owner
+        ? settingsService.setOperatorPermissions(
+            owner,
+            operatorId,
+            permissions,
+            () => live()?.id === sessionId && !!authorizedOwner(),
+          )
+        : { ok: false, message: "An unlocked Owner session is required." };
+    },
     async restoreSession() {
       // TODO(backend): Restore and validate the secure server session on app startup/resume.
       // - Method/Action: Auth / Restore session

@@ -5,7 +5,9 @@ import { PosIcon } from "@/components/pos/pos-icon";
 import { CredentialForm } from "@/components/settings/credential-form";
 import { SettingsCard } from "@/components/settings/settings-ui";
 import { Button } from "@/components/ui/button";
+import { MotionModal } from "@/components/ui/motion-modal";
 import { MotionPressable as Pressable } from "@/components/ui/motion-pressable";
+import { SuccessContent } from "@/components/ui/success-content";
 import { useKaheraList } from "@/hooks/use-kahera-list";
 import { useProfileSnapshot } from "@/hooks/use-owner-profile";
 import { authenticationService } from "@/services/authentication";
@@ -24,7 +26,8 @@ import {
 } from "@/utils/operator-access";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { ProfileFrame, operatorsRoot } from "./profile-frame";
 import {
   AccountBadge,
@@ -50,6 +53,12 @@ function openOperator(id: string) {
     pathname: "/owner-menu/profile/operators/[operatorId]",
     params: { operatorId: id },
   });
+}
+
+function samePermissions(left: readonly OperatorPermission[], right: readonly OperatorPermission[]) {
+  const leftSet = new Set(left);
+  const rightSet = new Set(right);
+  return leftSet.size === rightSet.size && [...leftSet].every(permission => rightSet.has(permission));
 }
 
 export function OperatorListScreen() {
@@ -158,20 +167,20 @@ function OperatorDetails({
   const [realPermissions, setRealPermissions] = useState<
     readonly OperatorPermission[] | null
   >(null);
+  const [permissionLoadError, setPermissionLoadError] = useState("");
+  const [permissionLoadAttempt, setPermissionLoadAttempt] = useState(0);
   const canonical: readonly OperatorPermission[] = MOCK_AUTH_ENABLED
     ? mockCanonical
     : (realPermissions ?? []);
-  const [optimistic, setOptimistic] = useState<
+  const [draftPermissions, setDraftPermissions] = useState<
     readonly OperatorPermission[] | null
   >(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const [failure, setFailure] = useState("");
-  const [retry, setRetry] = useState<{
-    group: PermissionGroup;
-    allowed: boolean;
-  } | null>(null);
-  const [confirm, setConfirm] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [confirmation, setConfirmation] = useState<"save" | "status" | null>(null);
+  const [successVisible, setSuccessVisible] = useState(false);
+  const [savedEventKey, setSavedEventKey] = useState<string | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusError, setStatusError] = useState("");
   const [toast, setToast] = useState<number | null>(() =>
@@ -180,6 +189,9 @@ function OperatorDetails({
   const dismissToast = useCallback(() => setToast(null), []);
   const lock = useRef(false);
   const active = useRef(true);
+  const confirmationHidden = useRef(true);
+  const pendingPermissionSuccess = useRef(false);
+  const saveSequence = useRef(0);
   useEffect(
     () => () => {
       active.current = false;
@@ -196,64 +208,89 @@ function OperatorDetails({
         if (mounted) setRealPermissions(perms as readonly OperatorPermission[]);
       })
       .catch(() => {
-        // Silently fall back to empty list; user will see all toggles off.
-        if (mounted) setRealPermissions([]);
+        if (mounted) setPermissionLoadError("Could not load this Kahera's saved permissions. Please retry.");
       });
     return () => { mounted = false; };
-  }, [operator.id]);
+  }, [operator.id, permissionLoadAttempt]);
 
-  const permissions = optimistic ?? canonical;
+  const permissions = draftPermissions ?? canonical;
   const inactive = operator.status === "inactive";
-  async function changePermission(group: PermissionGroup, allowed: boolean) {
-    if (lock.current || inactive) return;
+  const permissionsLoaded = MOCK_AUTH_ENABLED || realPermissions !== null;
+  const hasPermissionChanges = permissionsLoaded && !samePermissions(permissions, canonical);
+
+  function requestConfirmation(action: "save" | "status") {
+    if (lock.current || !confirmationHidden.current) return;
+    confirmationHidden.current = false;
+    setConfirmation(action);
+  }
+
+  function closeConfirmation() {
+    if (lock.current) return;
+    setConfirmation(null);
+  }
+
+  function handleConfirmationHidden() {
+    confirmationHidden.current = true;
+    if (pendingPermissionSuccess.current) {
+      pendingPermissionSuccess.current = false;
+      setSuccessVisible(true);
+    }
+  }
+
+  function togglePermission(group: PermissionGroup, allowed: boolean) {
+    if (lock.current || inactive || !permissionsLoaded || saving || statusBusy) return;
+    setSaveError("");
+    setDraftPermissions(updatePermission(permissions, group, allowed));
+  }
+
+  async function savePermissionChanges() {
+    if (lock.current || inactive || !hasPermissionChanges) return;
     lock.current = true;
     setSaving(true);
-    setFailure("");
-    setRetry(null);
-    setFeedback("Saving…");
-    const nextPermissions = updatePermission(canonical, group, allowed);
-    setOptimistic(nextPermissions);
+    setSaveError("");
+    const nextPermissions = permissions;
     try {
+      let savedPermissions: readonly OperatorPermission[];
       if (MOCK_AUTH_ENABLED) {
-        const result = await authenticationService.setOperatorPermission({
+        const result = await authenticationService.setOperatorPermissions({
           operatorId: operator.id,
-          group,
-          allowed,
+          permissions: nextPermissions,
         });
         if (!active.current) return;
         if (!result.ok) {
-          setFailure(result.message);
-          setRetry({ group, allowed });
-          setFeedback("");
-        } else {
-          setFeedback("Saved");
+          setSaveError(result.message);
+          setConfirmation(null);
+          return;
         }
+        savedPermissions = result.value;
       } else {
         const saved = await updateCashierPermissions(operator.id, nextPermissions);
         if (!active.current) return;
-        setRealPermissions(saved as readonly OperatorPermission[]);
-        setFeedback("Saved");
+        savedPermissions = saved as readonly OperatorPermission[];
+      }
+      setRealPermissions(savedPermissions);
+      setDraftPermissions(null);
+      setSavedEventKey(`${operator.id}:${++saveSequence.current}`);
+      pendingPermissionSuccess.current = true;
+      setConfirmation(null);
+      if (confirmationHidden.current) {
+        pendingPermissionSuccess.current = false;
+        setSuccessVisible(true);
       }
     } catch {
       if (active.current) {
-        setFailure(
-          "Permission update failed. The previous setting has been restored.",
-        );
-        setRetry({ group, allowed });
-        setFeedback("");
+        setSaveError("Permission changes could not be saved. Please try again.");
+        setConfirmation(null);
       }
     } finally {
       lock.current = false;
-      if (active.current) {
-        setSaving(false);
-        setOptimistic(null);
-      }
+      if (active.current) setSaving(false);
     }
   }
   async function changeStatus() {
     if (lock.current) return;
     lock.current = true;
-    setConfirm(false);
+    setConfirmation(null);
     setStatusBusy(true);
     setStatusError("");
     try {
@@ -282,13 +319,13 @@ function OperatorDetails({
     }
   }
   return (
-    <ProfileFrame title="View Account" busy={statusBusy} footer={<>
-      {!!statusError && <ProfileError message={statusError} retry={() => setConfirm(true)} />}
+    <ProfileFrame title="View Account" busy={statusBusy || saving} footer={<>
+      {!!statusError && <ProfileError message={statusError} retry={() => requestConfirmation("status")} />}
       <Button
         variant={inactive ? "primary" : "destructive"}
-        disabled={saving}
+        disabled={saving || statusBusy}
         loading={statusBusy}
-        onPress={() => setConfirm(true)}
+        onPress={() => requestConfirmation("status")}
       >
         {inactive ? "Reactivate Account" : "Deactivate Account"}
       </Button>
@@ -331,16 +368,18 @@ function OperatorDetails({
                 accessibilityHint={
                   inactive
                     ? "Reactivate this account to change permissions."
-                    : "Saves immediately"
+                    : !permissionsLoaded
+                      ? permissionLoadError || "Loading saved permissions."
+                      : "Changes are saved when you tap Save Changes."
                 }
                 accessibilityState={{
                   checked,
-                  disabled: inactive || saving || statusBusy,
+                  disabled: inactive || !permissionsLoaded || saving || statusBusy,
                 }}
                 aria-checked={checked}
-                aria-disabled={inactive || saving || statusBusy}
-                disabled={inactive || saving || statusBusy}
-                onPress={() => void changePermission(group.id, !checked)}
+                aria-disabled={inactive || !permissionsLoaded || saving || statusBusy}
+                disabled={inactive || !permissionsLoaded || saving || statusBusy}
+                onPress={() => togglePermission(group.id, !checked)}
                 className="min-h-12 min-w-12 items-center justify-center rounded-control focus:outline focus:outline-2 focus:outline-action"
               >
                 <View
@@ -382,16 +421,6 @@ function OperatorDetails({
           {feedback}
         </Text>
       )}
-      {!!failure && (
-        <ProfileError
-          message={failure}
-          retry={
-            retry
-              ? () => void changePermission(retry.group, retry.allowed)
-              : undefined
-          }
-        />
-      )}
       <View className="mt-4">
         <ProfileNotice title="Reserved for the May-Ari">
           Financial statements, store debts, expenses and access control cannot
@@ -399,6 +428,16 @@ function OperatorDetails({
           modifying assets.
         </ProfileNotice>
       </View>
+      {!!permissionLoadError && (
+        <ProfileError
+          message={permissionLoadError}
+          retry={() => {
+            setPermissionLoadError("");
+            setRealPermissions(null);
+            setPermissionLoadAttempt(attempt => attempt + 1);
+          }}
+        />
+      )}
       {inactive && (
         <View className="mt-3">
           <ProfileNotice title="Account inactive">
@@ -407,22 +446,61 @@ function OperatorDetails({
           </ProfileNotice>
         </View>
       )}
+      <View className="mt-4 gap-3">
+        <Button
+          disabled={!hasPermissionChanges || inactive || saving || statusBusy || !permissionsLoaded}
+          loading={saving}
+          onPress={() => requestConfirmation("save")}
+        >
+          Save Changes
+        </Button>
+        {!!saveError && <ProfileError message={saveError} retry={() => requestConfirmation("save")} />}
+      </View>
       <PosDialog
-        visible={confirm}
+        visible={confirmation !== null}
         title={
-          inactive ? "Reactivate this Account?" : "Deactivate this Account?"
+          confirmation === "save"
+            ? "Save Changes?"
+            : inactive ? "Reactivate this Account?" : "Deactivate this Account?"
         }
         message={
-          inactive
-            ? `Are you sure you want to reactivate this operator's account?`
-            : "Are you sure you want to deactivate this operator's account? They will lose access to TindaHand."
+          confirmation === "save"
+            ? `Are you sure you want to save the permission changes for ${operator.name}?`
+            : inactive
+              ? `Are you sure you want to reactivate this operator's account?`
+              : "Are you sure you want to deactivate this operator's account? They will lose access to TindaHand."
         }
-        confirmLabel={inactive ? "Reactivate Account" : "Deactivate"}
-        cancelLabel={inactive ? "Cancel" : "Keep Active"}
-        destructive={!inactive}
-        onClose={() => setConfirm(false)}
-        onConfirm={() => void changeStatus()}
+        confirmLabel={confirmation === "save" ? "Save Changes" : inactive ? "Reactivate Account" : "Deactivate"}
+        cancelLabel={confirmation === "save" ? "Cancel" : inactive ? "Cancel" : "Keep Active"}
+        destructive={confirmation === "status" && !inactive}
+        busy={saving || statusBusy}
+        onHidden={handleConfirmationHidden}
+        onClose={closeConfirmation}
+        onConfirm={() => {
+          if (confirmation === "save") void savePermissionChanges();
+          else if (confirmation === "status") void changeStatus();
+        }}
       />
+      <MotionModal
+        visible={successVisible}
+        backdropColor={tokens.overlay.navyLight}
+        onRequestClose={() => setSuccessVisible(false)}
+      >
+        <SafeAreaView edges={["top", "bottom", "left", "right"]} style={{ flex: 1 }}>
+          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingHorizontal: 24, paddingVertical: 24 }}>
+            {savedEventKey && (
+              <SuccessContent
+                testID="operator-permissions-success"
+                title="Changes Saved"
+                message={`Permissions for ${operator.name} have been saved successfully.`}
+                eventKey={savedEventKey}
+                visible={successVisible}
+                onClose={() => setSuccessVisible(false)}
+              />
+            )}
+          </ScrollView>
+        </SafeAreaView>
+      </MotionModal>
     </ProfileFrame>
   );
 }

@@ -8,6 +8,7 @@ import tokens from '@/constants/design-tokens.json';
 import type { ProductSelection } from '@/types/pos';
 import { selectProduct, selectionSummary, stockConflicts } from '@/utils/pos';
 import { AnimatedNumber, AnimatedPesoValue } from '@/components/receivables/receivables-ui';
+import { MotionRegion } from '@/components/ui/motion-content';
 import { useNavigationHeight } from '@/state/navigation-motion';
 import { formatPesos } from '@/utils/dashboard';
 
@@ -57,7 +58,7 @@ export function CreditProductBrowser({ name, selection, onConfirm, onReturn, rec
           <Text accessibilityLiveRegion="polite" style={{ fontFamily: tokens.typography.weights.semibold, color: tokens.color.textSecondary }}>{summary.quantity} selected</Text>
           <Text style={{ fontFamily: tokens.typography.weights.bold, fontSize: tokens.typography.titleAccent.fontSize, color: tokens.color.textPrimary }}>{formatPesos(summary.totalCentavos)}</Text>
         </View>}
-        {!!conflicts.length && <Text accessibilityRole="alert" style={{ fontFamily: tokens.typography.weights.regular, fontSize: tokens.typography.microCaption.fontSize, color: tokens.color.errorBase }}>Stock changed. Reduce or remove unavailable quantities before confirming.</Text>}
+        {!!conflicts.length && <MotionRegion><Text accessibilityRole="alert" style={{ fontFamily: tokens.typography.weights.regular, fontSize: tokens.typography.microCaption.fontSize, color: tokens.color.errorBase }}>Stock changed. Reduce or remove unavailable quantities before confirming.</Text></MotionRegion>}
         {!receivablePresentation && <Button disabled={!!conflicts.length} onPress={() => finish(true)}>Confirm Products</Button>}
       </View>
     </View>

@@ -6,6 +6,7 @@ import { AccessibilityInfo, Animated, Text, View, type DimensionValue } from 're
 import { PosIcon } from '@/components/pos/pos-icon';
 import { Button } from '@/components/ui/button';
 import tokens from '@/constants/design-tokens.json';
+import { motion } from '@/constants/motion';
 
 export type PreviewState = 'ready' | 'loading' | 'empty' | 'search' | 'filtered';
 const labels: Record<PreviewState, string> = { ready: 'Live demo', loading: 'Loading', empty: 'No data', search: 'No search results', filtered: 'No filter results' };
@@ -53,8 +54,8 @@ export function Skeleton({ children, label = 'Loading content' }: { children: Re
   useEffect(() => {
     if (reduceMotion) { opacity.setValue(1); return; }
     const pulse = Animated.loop(Animated.sequence([
-      Animated.timing(opacity, { toValue: 0.65, duration: 850, useNativeDriver: true, isInteraction: false }),
-      Animated.timing(opacity, { toValue: 1, duration: 850, useNativeDriver: true, isInteraction: false }),
+      Animated.timing(opacity, { toValue: 0.65, duration: motion.skeletonPulse, useNativeDriver: true, isInteraction: false }),
+      Animated.timing(opacity, { toValue: 1, duration: motion.skeletonPulse, useNativeDriver: true, isInteraction: false }),
     ]));
     pulse.start();
     return () => { pulse.stop(); opacity.setValue(1); };

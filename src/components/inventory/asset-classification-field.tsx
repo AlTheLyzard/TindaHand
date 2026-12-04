@@ -42,7 +42,7 @@ export function AssetClassificationField({ label, value, onChange, error }: {
             <Text style={{ fontFamily: tokens.typography.weights.regular, fontSize: tokens.typography.microCaption.fontSize, lineHeight: 18, color: tokens.color.textSecondary }}>{descriptions[key]}</Text>
           </View>
           <View accessible={false} style={{ width: 20, height: 20, flexShrink: 0, borderWidth: 2, borderColor: tokens.button.primary.default, borderRadius: tokens.radius.pill, alignItems: 'center', justifyContent: 'center' }}>
-            {selected && <View style={{ width: 12, height: 12, borderRadius: tokens.radius.pill, backgroundColor: tokens.button.primary.default }} />}
+            {selected && <MotionRegion style={{ width: 12, height: 12, borderRadius: tokens.radius.pill, backgroundColor: tokens.button.primary.default }} />}
           </View>
         </MotionPressable>;
       })}

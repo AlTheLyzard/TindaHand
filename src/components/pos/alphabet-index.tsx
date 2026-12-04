@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View, type ViewInstance } from 'react-native';
+import { Text, View, type ViewInstance } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
+import { MotionPressable as Pressable } from '@/components/ui/motion-pressable';
 import { motion } from '@/constants/motion';
 import tokens from '@/constants/design-tokens.json';
 import { useTranslation } from '@/i18n/use-translation';

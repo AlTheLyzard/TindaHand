@@ -1,6 +1,7 @@
 import { SettingsIcon } from "@/components/settings/settings-icon";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
+import { MotionRegion } from "@/components/ui/motion-content";
 import {
   KeyboardViewport as KeyboardAvoidingView,
   KeyboardAwareScrollView as ScrollView,
@@ -426,14 +427,14 @@ export function RoleLoginScreen({
                       Log In
                     </Button>
                     {!!notice && (
-                      <Text
+                      <MotionRegion><Text
                         accessibilityRole="alert"
                         accessibilityLiveRegion="polite"
                         className=" type-micro-caption text-error-base"
                         style={{ lineHeight: 18 * fontScale }}
                       >
                         {notice}
-                      </Text>
+                      </Text></MotionRegion>
                     )}
                     {owner && (
                       <View

@@ -2,7 +2,7 @@ import { MoneyInput } from '@/components/ui/money-input';
 import { KeyboardInput as TextInput, KeyboardField } from '@/components/ui/keyboard-aware-scroll-view';
 import { MotionPressable } from '@/components/ui/motion-pressable';
 import { ButtonSurface, IconButton } from '@/components/ui/button';
-import { MotionRegion } from '@/components/ui/motion-content';
+import { MotionRegion, MotionSurface, MotionText } from '@/components/ui/motion-content';
 import { useState, type Ref } from 'react';
 import { Keyboard, StyleSheet, Text, View, useWindowDimensions, type TextInputProps, type TextInputInstance } from 'react-native';
 import { PosIcon } from '@/components/pos/pos-icon';
@@ -27,8 +27,8 @@ export function QuickAddChips({ kind, onSelect }: { kind: QuickAddKind; onSelect
       accessibilityLabel={quickAddLabels[value]} accessibilityState={{ selected: kind === value }} aria-selected={kind === value} onPress={() => onSelect(value)}
       style={{ flex: 1, minWidth: 0, minHeight: tokens.size.touchTarget, paddingHorizontal: 4, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 9,
         backgroundColor: kind === value ? tokens.color.navigationSurface : 'transparent' }}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ maxWidth: '100%', fontFamily: tokens.typography.weights.semibold, fontSize: tokens.typography.labelNav.fontSize, lineHeight: tokens.typography.labelNav.lineHeight,
-        color: kind === value ? tokens.color.textPrimary : tokens.color.textSecondary, textAlign: 'center' }}>{quickAddLabels[value]}</Text>
+      <MotionText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ maxWidth: '100%', fontFamily: tokens.typography.weights.semibold, fontSize: tokens.typography.labelNav.fontSize, lineHeight: tokens.typography.labelNav.lineHeight,
+        color: kind === value ? tokens.color.textPrimary : tokens.color.textSecondary, textAlign: 'center' }}>{quickAddLabels[value]}</MotionText>
     </MotionPressable>)}
   </View>;
 }
@@ -52,9 +52,9 @@ export function QuickAddExpenseCategoryField({ value, onChange, error }: {
           }}>
           {({ color }) => <View style={{ maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
             <PosIcon name={quickAddExpenseCategoryIcons[category]} color={color} size={16} />
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1, textAlign: 'center', fontFamily: tokens.typography.weights.semibold,
+            <MotionText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1, textAlign: 'center', fontFamily: tokens.typography.weights.semibold,
               fontSize: tokens.typography.labelNav.fontSize, lineHeight: tokens.typography.labelNav.lineHeight, color,
-            }}>{label}</Text>
+            }}>{label}</MotionText>
           </View>}
         </ButtonSurface>;
       })}
@@ -88,7 +88,7 @@ export function QuickAddField({ label, required = true, requiredIndicator: _requ
     className="web:focus:outline-none" style={{ minHeight: inputHeight, height: props.multiline ? Math.min(120 * fontScale, Math.max(inputHeight, (props.value?.split('\n').length ?? 1) * tokens.typography.bodyPrimary.lineHeight * fontScale + 20)) : undefined, minWidth: 0, paddingLeft: money ? 0 : 20, paddingRight: date ? 4 : 20, paddingVertical: props.multiline ? 10 : 10, fontSize, lineHeight: tokens.typography.bodyPrimary.lineHeight, fontFamily, color: tokens.color.textPrimary }} />;
   return <KeyboardField style={{ gap: 4 }}>
     <FieldLabel label={label} required={required} style={quickAddStyles.label} />
-    <View style={[quickAddStyles.field, { borderColor: error ? tokens.color.errorBase : focused ? tokens.color.brightBlue : tokens.color.borderOutline, backgroundColor: error ? errorBackground ?? tokens.color.surfaceCard : tokens.color.surfaceCard }]}>
+    <MotionSurface style={[quickAddStyles.field, { borderColor: error ? tokens.color.errorBase : focused ? tokens.color.brightBlue : tokens.color.borderOutline, backgroundColor: error ? errorBackground ?? tokens.color.surfaceCard : tokens.color.surfaceCard }]}>
       {money && <Text accessible={false} style={{ paddingLeft: 20, fontSize, fontFamily: tokens.typography.weights.semibold, color: props.value ? quickAddColors.ink : tokens.color.textPlaceholder }}>₱</Text>}
       <View style={{ flex: 1, minWidth: 0 }}>
         {date ? <MotionPressable accessibilityRole="button" accessibilityLabel={`${fieldLabel(label)}${required ? ', required' : ''}`}
@@ -96,7 +96,7 @@ export function QuickAddField({ label, required = true, requiredIndicator: _requ
           style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>{input}</MotionPressable> : input}
       </View>
       {date && <IconButton accessibilityLabel={`Choose ${label.toLowerCase()}`} onPress={pickDate} className="min-h-12 min-w-12 items-center justify-center" icon={({ color }) => <PosIcon name="calendarDue" size={18} color={color} />} />}
-    </View>
+    </MotionSurface>
     {!!error && showError && <MotionRegion><Text accessibilityRole="alert" style={quickAddStyles.error}>{error}</Text></MotionRegion>}
   </KeyboardField>;
 }

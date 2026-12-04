@@ -1,4 +1,5 @@
 import tokens from '@/constants/design-tokens.json';
+import { motion } from '@/constants/motion';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -15,7 +16,7 @@ export function SuccessHalo({ visible, eventKey }: { visible: boolean; eventKey:
   useEffect(() => {
     cancelAnimation(pulse); pulse.set(0);
     if (!reduced && visible && presented) pulse.set(withRepeat(withTiming(1, {
-      duration: 1800, easing: Easing.inOut(Easing.sin), reduceMotion: ReduceMotion.Never,
+      duration: motion.successHaloPulse, easing: Easing.inOut(Easing.sin), reduceMotion: ReduceMotion.Never,
     }), -1, true, undefined, ReduceMotion.Never));
     return () => { cancelAnimation(pulse); pulse.set(0); };
   }, [eventKey, presented, pulse, reduced, visible]);

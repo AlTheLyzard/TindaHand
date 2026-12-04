@@ -8,6 +8,7 @@ import { Keyboard, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import { MotionModal } from '@/components/ui/motion-modal';
+import { MotionRegion } from '@/components/ui/motion-content';
 import { SuccessContent } from '@/components/ui/success-content';
 import { ConfirmationContent } from '@/components/ui/confirmation-content';
 import { quickAddColors } from '@/components/dashboard/quick-add-ui';
@@ -174,7 +175,7 @@ export function AssetScreen() {
     {classification !== 'current'
       ? <InvField label={t('inventory.estimated.useful.life.in.years.required')} inputRef={lifeInput} value={life} onChangeText={setLife} error={errors.life} placeholder={t('inventory.years2')} keyboardType="number-pad" returnKeyType="done" onSubmitEditing={Keyboard.dismiss} />
       : <InvText>{t('inventory.estimated.useful.life.does.not.apply.to')}</InvText>}
-    {!!errors.form && <Text accessibilityRole="alert" style={{ color: tokens.color.errorBase, fontFamily: tokens.typography.weights.regular, fontSize: tokens.typography.microCaption.fontSize }}>{errors.form}</Text>}
+    {!!errors.form && <MotionRegion><Text accessibilityRole="alert" style={{ color: tokens.color.errorBase, fontFamily: tokens.typography.weights.regular, fontSize: tokens.typography.microCaption.fontSize }}>{errors.form}</Text></MotionRegion>}
     <View style={{ gap: tokens.spacing.two, marginTop: tokens.spacing.two }}>
       <Button onPress={review}>Review Details</Button>
       <Button variant="secondary" onPress={() => leave()}>{t('inventory.cancel')}</Button>

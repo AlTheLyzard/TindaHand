@@ -6,10 +6,12 @@ import { usePushOnce } from '@/hooks/use-push-once';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Image, Keyboard, Text, View } from 'react-native';
+import { Keyboard, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Button } from '@/components/ui/button';
 import { PosIcon } from '@/components/pos/pos-icon';
 import { MotionModal } from '@/components/ui/motion-modal';
+import { MotionRegion } from '@/components/ui/motion-content';
 import { ConfirmationContent } from '@/components/ui/confirmation-content';
 import { InvCard, InvDateField, InvField, InventoryFrame, InvText, InvSelect, inventoryIllustrations } from './inventory-ui';
 import { BatchCard, ExistingBatchCard, batchExpiryLabel } from './batch-card';
@@ -23,6 +25,8 @@ import { inventoryRules } from '@/constants/inventory-rules';
 import { formatPesos } from '@/utils/dashboard';
 import { parsePaymentAmount } from '@/utils/pos-payment';
 import { hasCapability } from '@/utils/operator-access';
+import { motion } from '@/constants/motion';
+import { useMotionReduced } from '@/state/motion';
 import { EmptyState, useContentPreview } from '@/components/ui/content-state';
 import { RecordSkeleton } from '@/components/ui/content-skeletons';
 
@@ -322,7 +326,7 @@ export function ProductScreen() {
         confirmLabel={confirmation.kind === 'discard' ? 'Discard Changes' : 'Remove'} cancelLabel={confirmation.kind === 'discard' ? 'Keep Editing' : 'Cancel'} onCancel={() => setConfirmation(null)} onConfirm={confirm} />}
     </View>
   </MotionModal>}>
-    {!!error && <Text accessibilityRole="alert" className=" type-micro-caption text-error-base">{error}</Text>}
+    {!!error && <MotionRegion><Text accessibilityRole="alert" className=" type-micro-caption text-error-base">{error}</Text></MotionRegion>}
     {readonly && product ? <>
       <ProductReview product={product} />
       {mode === 'delete' ? <><Button variant="destructiveOutline" onPress={() => setConfirmation({ kind: 'productDelete' })}>Delete Product</Button><Button variant="secondary" onPress={back}>Cancel</Button></> : <>
@@ -353,7 +357,8 @@ export function ProductScreen() {
   </InventoryFrame>;
 }
 function ProductPhoto({ uri, size = 96 }: { uri?: string; size?: number }) {
-  return <View className="overflow-hidden rounded-control bg-ice-container" style={{ width: size, height: size, flexShrink: 0 }}>{uri && <Image source={{ uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />}</View>;
+  const reduced = useMotionReduced();
+  return <View className="overflow-hidden rounded-control bg-ice-container" style={{ width: size, height: size, flexShrink: 0 }}>{uri && <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" cachePolicy="disk" transition={reduced ? 0 : motion.state} />}</View>;
 }
 function ProductReview({ product }: { product: InventoryProduct }) {
   const status = stockCategory(productStock(product));

@@ -8,6 +8,7 @@ import { DashboardNavigation } from '@/components/dashboard/dashboard-navigation
 import { MainHeader } from '@/components/dashboard/main-header';
 import { OperatorHeader } from '@/components/operator/operator-header';
 import { PaginationControls } from '@/components/ui/pagination-controls';
+import { MotionContent, MotionRegion } from '@/components/ui/motion-content';
 import { PosIcon } from '@/components/pos/pos-icon';
 import { Button, IconButton } from '@/components/ui/button';
 import { BackButton } from '@/components/ui/back-button';
@@ -81,6 +82,7 @@ export function TransactionHistoryScreen({ operator = false }: { operator?: bool
   // - Expected Response: { items: TransactionRecord[]; total: number }
   // - UI State to Wire: Calculate page count from server total and handle page loading/errors
   const pageRows = filtered.slice(pageIndex * transactionPageSize, (pageIndex + 1) * transactionPageSize);
+  const contentKey = `${loading ? 'loading' : error ? 'error' : filtered.length ? 'results' : 'empty'}:${pageIndex}`;
   const moveToTop = () => list.current?.scrollToOffset({ offset: 0, animated: false });
   const reset = () => { Keyboard.dismiss(); setQuery(''); setCategory('all'); setSortOrder('newest'); setFilters(emptyTransactionFilters()); moveToTop(); };
   const goToPage = (index: number) => {
@@ -111,6 +113,7 @@ export function TransactionHistoryScreen({ operator = false }: { operator?: bool
               icon={({ color }) => <PosIcon name="filter" size={24} color={color} />} />
           </View>
         </View>
+        <MotionContent changeKey={contentKey} style={{ flex: 1, minHeight: 0 }}>
         <FlatList ref={list} data={loading || error ? [] : pageRows} keyExtractor={record => record.id} renderItem={({ item }) => <TransactionRow record={item} />}
           style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 460, alignSelf: 'center' }}
           contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 8,
@@ -118,11 +121,10 @@ export function TransactionHistoryScreen({ operator = false }: { operator?: bool
           keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
           ListEmptyComponent={loading ? <TransactionSkeleton /> : <View style={styles.empty}>
             <Text accessibilityRole="header" style={styles.emptyTitle}>{error ? 'Unable to load transactions' : rows.length ? 'No matching transactions' : 'No transactions yet'}</Text>
-            <Text accessibilityRole={error ? 'alert' : undefined} accessibilityLiveRegion="polite" style={styles.emptyCopy}>
-              {error || (rows.length ? 'Try another search, type, date range, or payment method.' : operator
+            {error ? <MotionRegion><Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.emptyCopy}>{error}</Text></MotionRegion>
+              : <Text accessibilityLiveRegion="polite" style={styles.emptyCopy}>{rows.length ? 'Try another search, type, date range, or payment method.' : operator
                 ? 'Recorded sales and customer receivables will appear here.'
-                : 'Recorded sales, customer payments, and expenses will appear here.')}
-            </Text>
+                : 'Recorded sales, customer payments, and expenses will appear here.'}</Text>}
             {error ? <Button onPress={retry}>Try Again</Button> : (rows.length > 0 || query || hasFilters) ? <Button variant="secondary" onPress={reset}>Clear search and filters</Button> : null}
           </View>} />
         {hasPagination && <View style={[styles.paginationDock, { paddingBottom: 8 + navigationHeight + insets.bottom }]}>
@@ -130,6 +132,7 @@ export function TransactionHistoryScreen({ operator = false }: { operator?: bool
             <PaginationControls pageIndex={pageIndex} pageCount={pageCount} itemName="transaction" onPageChange={goToPage} />
           </View>
         </View>}
+        </MotionContent>
         </View>
       </KeyboardAvoidingView>
       <DashboardNavigation onHome={() => router.navigate(operator ? '/operator-pos' : '/owner-dashboard')}

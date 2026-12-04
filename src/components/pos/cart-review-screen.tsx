@@ -1,8 +1,8 @@
-import { MotionContent } from '@/components/ui/motion-content';
+import { MotionContent, MotionRegion } from '@/components/ui/motion-content';
 import { usePushOnce } from '@/hooks/use-push-once';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
@@ -11,6 +11,7 @@ import { PosFrame, posHref, type PosRouteBase } from '@/components/pos/pos-frame
 import { PosIcon } from '@/components/pos/pos-icon';
 import { Button, IconButton } from '@/components/ui/button';
 import { QuantityStepper } from '@/components/ui/quantity-stepper';
+import { AnimatedPesoValue } from '@/components/receivables/receivables-ui';
 import tokens from '@/constants/design-tokens.json';
 import { warningStockStatusColor } from '@/constants/stock-status-colors';
 import { inventoryRules } from '@/constants/inventory-rules';
@@ -31,6 +32,7 @@ const removeRow = FadeOut.duration(160).reduceMotion(ReduceMotion.System);
 
 export function CartReviewScreen({ owner, basePath = '/owner-pos' }: { owner: OwnerIdentity; basePath?: PosRouteBase }) {
   const push = usePushOnce();
+  const { fontScale } = useWindowDimensions();
   const metrics = usePosMetrics();
   const insets = useSafeAreaInsets();
   const { store: { products } } = useInventory();
@@ -108,8 +110,8 @@ export function CartReviewScreen({ owner, basePath = '/owner-pos' }: { owner: Ow
               </View>
               <View className="mt-2 flex-row items-start gap-2" style={{ minHeight: 16 }}>
                 {!!status && stockStatus?.kind !== 'unavailable' && stockStatus?.kind !== 'insufficient' && <View accessible={false} style={{ marginTop: 3, width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: warningStockStatusColor }} />}
-                {!!status && <Text accessibilityRole={blocking ? 'alert' : undefined} className="flex-1 type-label-nav leading-[16px]"
-                  style={{ color: blocking ? tokens.color.errorBase : stockStatus?.kind === 'low' || stockStatus?.kind === 'depleted' ? warningStockStatusColor : tokens.color.textSecondary }}>{status}</Text>}
+                {!!status && <MotionRegion><Text accessibilityRole={blocking ? 'alert' : undefined} className="flex-1 type-label-nav leading-[16px]"
+                  style={{ color: blocking ? tokens.color.errorBase : stockStatus?.kind === 'low' || stockStatus?.kind === 'depleted' ? warningStockStatusColor : tokens.color.textSecondary }}>{status}</Text></MotionRegion>}
               </View>
             </Animated.View>;
           })}
@@ -118,7 +120,7 @@ export function CartReviewScreen({ owner, basePath = '/owner-pos' }: { owner: Ow
         {items.length > 5 && <Button variant="text" fullWidth={false} compact accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)}>
           {expanded ? 'Show less' : `View all ${items.length} products`}
         </Button>}
-        {!preview.empty && hasStockConflict && <Text accessibilityRole="alert" className="my-3 type-micro-caption" style={{ color: tokens.color.errorBase }}>{t('pos.catalogChanged')}</Text>}
+        {!preview.empty && hasStockConflict && <MotionRegion><Text accessibilityRole="alert" className="my-3 type-micro-caption" style={{ color: tokens.color.errorBase }}>{t('pos.catalogChanged')}</Text></MotionRegion>}
         {items.length === 0 && <EmptyState icon="cart" title={t('pos.cart.empty')} description={t('pos.cart.emptyHelp')} action={t('pos.cart.browse')} onAction={() => { preview.reset(); browse(); }} />}
         </Animated.View>
         </>}
@@ -133,7 +135,9 @@ export function CartReviewScreen({ owner, basePath = '/owner-pos' }: { owner: Ow
         </View>
         <View className="flex-row items-center justify-between gap-3 py-2">
           <Text className="uppercase type-label-nav text-text-primary">{t('pos.cart.total')}</Text>
-          <Text className=" type-large-metric text-brand">{formatPesos(summary.totalCentavos)}</Text>
+          <AnimatedPesoValue centavos={summary.totalCentavos} animateOnMount={false} fitContent multiline
+            className="type-large-metric text-brand" style={{ maxWidth: '70%', flexShrink: 1, textAlign: 'right',
+              lineHeight: tokens.typography.largeMetric.lineHeight * fontScale }} />
         </View>
         <View className="flex-row gap-3">
           <View className="flex-1"><Button variant="secondary" disabled={items.length === 0} onPress={() => requestConfirmation({ kind: 'clear' })}>{t('common.cancel')}</Button></View>

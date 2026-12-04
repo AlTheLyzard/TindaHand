@@ -13,6 +13,7 @@ import {
 import { PosIcon } from "@/components/pos/pos-icon";
 import { AppIcon } from "@/components/ui/app-icon";
 import { PosChip } from "@/components/pos/pos-chip";
+import { AnimatedPesoValue } from "@/components/receivables/receivables-ui";
 import { MenuIcon } from "@/components/menu/menu-icon";
 import {
   EmptyState,
@@ -29,7 +30,6 @@ import type {
 } from "@/types/dashboard";
 import {
   formatActivityAmount,
-  formatPesos,
   recentDashboardActivity,
   summarizeDashboard,
 } from "@/utils/dashboard";
@@ -63,6 +63,7 @@ export function CashCard({
   onCashAction: () => void;
 }) {
   const { t } = useTranslation();
+  const { fontScale } = useWindowDimensions();
   if (loading) return <Skeleton label="Loading Pera sa Kaha">
     <View className="gap-3 rounded-card border border-outline bg-white px-5 py-4">
       <View className="flex-row items-center gap-3"><SkeletonBar width={40} height={40} /><SkeletonBar width="58%" height={26} /></View>
@@ -83,9 +84,8 @@ export function CashCard({
       <View className="mt-3 flex-row items-center justify-between gap-2">
         <View className="min-w-0 flex-1">
           <Metric loading={loading}>
-            <Text className=" type-large-metric leading-[45px] text-white">
-              {formatPesos(summary.cashCentavos)}
-            </Text>
+            <AnimatedPesoValue centavos={summary.cashCentavos} animateOnMount={false} multiline
+              className="type-large-metric leading-[45px] text-white" style={{ lineHeight: 45 * fontScale }} />
           </Metric>
         </View>
         <Pressable
@@ -166,15 +166,12 @@ export function SalesCard({
             {t("dashboard.totalSales")}
           </Text>
           <Metric loading={loading}>
-            <Text
-              style={{
+            <AnimatedPesoValue centavos={summary.totalSalesCentavos} animateOnMount={false} multiline
+              className="mt-1 type-list-financial text-success-base" style={{
                 minHeight: tokens.typography.listFinancial.lineHeight * fontScale,
                 fontSize: tokens.typography.listFinancial.fontSize,
-              }}
-              className="mt-1 type-list-financial text-success-base"
-            >
-              {formatPesos(summary.totalSalesCentavos)}
-            </Text>
+                lineHeight: tokens.typography.listFinancial.lineHeight * fontScale,
+              }} />
           </Metric>
         </View>
         <View
@@ -185,15 +182,12 @@ export function SalesCard({
             {t("dashboard.totalExpense")}
           </Text>
           <Metric loading={loading}>
-            <Text
-              className="mt-1 type-list-financial leading-6"
-              style={{
+            <AnimatedPesoValue centavos={summary.moneyOut} animateOnMount={false} multiline
+              className="mt-1 type-list-financial leading-6" style={{
                 minHeight: tokens.typography.listFinancial.lineHeight * fontScale,
+                lineHeight: tokens.typography.listFinancial.lineHeight * fontScale,
                 color: tokens.color.errorBase,
-              }}
-            >
-              {formatPesos(summary.moneyOut)}
-            </Text>
+              }} />
           </Metric>
         </View>
       </View>

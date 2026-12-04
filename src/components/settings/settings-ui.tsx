@@ -10,6 +10,7 @@ import { RoleIcon } from '@/components/auth/account-role-card';
 import { ProfileAvatar } from '@/components/profile/profile-avatar';
 import { useProfileSnapshot } from '@/hooks/use-owner-profile';
 import { resolveOwnerAvatarId } from '@/constants/profile-avatar-ids';
+import { MotionRegion } from '@/components/ui/motion-content';
 
 export function SettingsDescription({ children }: { children: ReactNode }) {
   return <Text className="mb-5 type-micro-financial-rate leading-[22px] text-text-secondary">{children}</Text>;
@@ -38,7 +39,7 @@ export function SettingsRow({ title, description, icon, onPress, inCard = false,
   </Pressable>;
 }
 export function SettingsNotice({ children, error = false }: { children: ReactNode; error?: boolean }) {
-  return <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="my-3 type-micro-caption leading-[18px]" style={{ color: error ? tokens.color.errorBase : tokens.color.successBase }}>{children}</Text>;
+  return <MotionRegion><Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="my-3 type-micro-caption leading-[18px]" style={{ color: error ? tokens.color.errorBase : tokens.color.successBase }}>{children}</Text></MotionRegion>;
 }
 export function OwnerStoreCard({ owner, compact = false }: { owner: OwnerIdentity; compact?: boolean }) {
   return <View className="mb-8 flex-row items-center gap-3 rounded-control border border-outline bg-text-disabled p-5">

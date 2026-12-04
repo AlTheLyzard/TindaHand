@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Text, View, type ScrollViewInstance } from 'react-native';
+import { Keyboard, Text, View, type ScrollViewInstance } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { InventoryFrame } from '@/components/inventory/inventory-ui';
 import { Button } from '@/components/ui/button';
 import { EmptyState as ContentState } from '@/components/ui/content-state';
 import { MotionContent, MotionRegion, MotionText } from '@/components/ui/motion-content';
+import { FocusRise } from '@/components/ui/focus-rise';
 import { MotionPressable as Pressable } from '@/components/ui/motion-pressable';
 import { SegmentedSelector } from '@/components/ui/segmented-selector';
 import { useApiReceivables } from '@/hooks/use-receivables';
@@ -103,18 +104,21 @@ export function ReceivableOverviewScreen({ pendingOnly = false }: { pendingOnly?
   function back() { router.dismissTo({ pathname: root, params: { section: 'receivable', status: 'unpaid' } } as Href); }
 
   return <InventoryFrame scrollRef={scroll} title={pendingOnly ? 'Pending Debt' : 'Account Balances'} back inlineTitle background onBack={pendingOnly ? back : undefined}>
-    {pendingOnly ? <Text className="type-micro-financial-rate text-text-secondary">Keep track of customers with pending debt.</Text> : deviceSession?.role === 'operator' ? null : <SegmentedSelector tone="subtle"
+    {pendingOnly ? <FocusRise index={0}><Text className="type-micro-financial-rate text-text-secondary">Keep track of customers with pending debt.</Text></FocusRise> : deviceSession?.role === 'operator' ? null : <FocusRise index={0}><SegmentedSelector tone="subtle"
       options={[{ label: 'Receivable', value: 'receivable' }, { label: 'Payable', value: 'payable' }]}
-      value="receivable" onChange={section => { router.setParams({ section, status: 'unpaid' }); }} />}
-    {!pendingOnly && !paid && <>
-      <ReceivableSummaryCard title="Total Amount to Collect" amountCentavos={lists.outstandingCentavos}
-        caption={`${lists.transactionCount} ${lists.transactionCount === 1 ? 'transaction' : 'transactions'} · ${lists.customerCount} ${lists.customerCount === 1 ? 'customer' : 'customers'}`} />
-      <View className="py-1"><Button onPress={() => push(`${root}/customer-new`)}>Record Debt</Button></View>
-    </>}
-    {paid && <ReceivableSummaryCard title="Total Amount Paid" amountCentavos={lists.paidCentavos} paid />}
-    {!pendingOnly && <ReceivableTabs paid={paid} onChange={nextPaid => { router.setParams({ status: nextPaid ? 'paid' : 'unpaid' }); }} />}
-    <View className="py-3"><CustomerSearch value={query} onChange={setQuery} placeholder="Search Product" /></View>
-    <MotionContent changeKey={paid ? 'paid' : pendingOnly ? 'pending' : 'unpaid'}>
+      value="receivable" onChange={section => { Keyboard.dismiss(); router.setParams({ section, status: 'unpaid' }); }} /></FocusRise>}
+    {!pendingOnly && <FocusRise index={1}>{paid
+      ? <ReceivableSummaryCard title="Total Amount Paid" amountCentavos={lists.paidCentavos} paid />
+      : <View className="gap-1">
+          <ReceivableSummaryCard title="Total Amount to Collect" amountCentavos={lists.outstandingCentavos}
+            caption={`${lists.transactionCount} ${lists.transactionCount === 1 ? 'transaction' : 'transactions'} \u00B7 ${lists.customerCount} ${lists.customerCount === 1 ? 'customer' : 'customers'}`} />
+          <View className="py-1"><Button onPress={() => push(`${root}/customer-new`)}>Record Debt</Button></View>
+        </View>}</FocusRise>}
+    <FocusRise index={2}><View>
+      {!pendingOnly && <ReceivableTabs paid={paid} onChange={nextPaid => { router.setParams({ status: nextPaid ? 'paid' : 'unpaid' }); }} />}
+      <View className="py-3"><CustomerSearch value={query} onChange={setQuery} placeholder="Search Product" /></View>
+    </View></FocusRise>
+    <FocusRise index={3}><MotionContent changeKey={`${paid ? 'paid' : pendingOnly ? 'pending' : 'unpaid'}:${noRows ? 'empty' : 'results'}`}>
       {noRows ? <ContentState title={query.trim() ? 'No matching debts' : paid ? 'No paid debts yet' : pendingOnly ? 'No pending debts' : 'No unpaid debts'} description={query.trim() ? 'Try another customer name or clear your search.' : paid ? 'Fully settled debts will appear here.' : 'Record a customer debt to track what is owed to your store.'} /> : <View className="gap-4">
         {arrivalGroups.filter(group => group.rows.length).map(group => {
           const showAll = paid || pendingOnly || group.status !== 'pending';
@@ -134,6 +138,6 @@ export function ReceivableOverviewScreen({ pendingOnly = false }: { pendingOnly?
           </MotionRegion>;
         })}
       </View>}
-    </MotionContent>
+    </MotionContent></FocusRise>
   </InventoryFrame>;
 }

@@ -26,7 +26,7 @@ import type { QuickAddDraft, QuickAddRecord } from '@/types/quick-add';
 import type { Customer } from '@/types/pos';
 import { CustomerList, CustomerNameField, debtDescription, useReceivablesRoot, ReceivableSummaryCard } from './receivables-ui';
 import tokens from '@/constants/design-tokens.json';
-import { MotionContent, MotionLayout } from '@/components/ui/motion-content';
+import { MotionContent, MotionLayout, MotionRegion, MotionSurface, MotionText } from '@/components/ui/motion-content';
 import { useStoreOwner } from '@/hooks/use-store-owner';
 
 type Picker = 'customer' | null;
@@ -183,12 +183,14 @@ export function ReceivableFormScreen() {
         <View accessibilityRole="radiogroup" className="flex-row gap-3">{(['cash', 'product'] as const).map(type => {
           const selected = draft.borrowing === type;
           return <Pressable key={type} accessibilityRole="radio" accessibilityLabel={type === 'cash' ? 'Cash debt' : 'Product debt'} accessibilityState={{ checked: selected }} onPress={() => update({ borrowing: type })}
-            className="min-h-[76px] min-w-0 flex-1 flex-row items-center gap-2 rounded-control border px-3 py-3" style={{ borderColor: selected ? tokens.color.accentBase : tokens.color.borderOutline, backgroundColor: selected ? tokens.color.accentContainer : tokens.color.surfaceCard }}>
-            <PosIcon name={type === 'cash' ? 'money' : 'inventory'} size={28} color={selected ? tokens.color.accentBase : tokens.color.textSecondary} />
-            <View className="min-w-0 flex-1"><Text className=" type-button-cta" style={{ color: selected ? tokens.color.textPrimary : tokens.color.textSecondary }}>{type === 'cash' ? 'Cash' : 'Product'}</Text><Text className=" type-helper" style={{ color: tokens.color.textSecondary }}>{type === 'cash' ? 'Money Amount' : 'Items'}</Text></View>
-            <View className="h-5 w-5 shrink-0 items-center justify-center rounded-full border-2" style={{ borderColor: selected ? tokens.color.accentBase : tokens.color.borderOutline }}>
-              {selected && <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: tokens.color.accentBase }} />}
-            </View>
+            style={{ minHeight: 76, minWidth: 0, flex: 1 }}>
+            <MotionSurface className="min-h-[76px] min-w-0 flex-1 flex-row items-center gap-2 rounded-control border px-3 py-3" style={{ borderColor: selected ? tokens.color.accentBase : tokens.color.borderOutline, backgroundColor: selected ? tokens.color.accentContainer : tokens.color.surfaceCard }}>
+              <PosIcon name={type === 'cash' ? 'money' : 'inventory'} size={28} color={selected ? tokens.color.accentBase : tokens.color.textSecondary} />
+              <View className="min-w-0 flex-1"><MotionText className="type-button-cta" style={{ color: selected ? tokens.color.textPrimary : tokens.color.textSecondary }}>{type === 'cash' ? 'Cash' : 'Product'}</MotionText><Text className=" type-helper text-text-secondary">{type === 'cash' ? 'Money Amount' : 'Items'}</Text></View>
+              <MotionSurface className="h-5 w-5 shrink-0 items-center justify-center rounded-full border-2" style={{ borderColor: selected ? tokens.color.accentBase : tokens.color.borderOutline }}>
+                {selected && <MotionRegion className="h-2.5 w-2.5 rounded-full bg-accent-base" />}
+              </MotionSurface>
+            </MotionSurface>
           </Pressable>;
         })}</View>
       </View>
@@ -197,7 +199,7 @@ export function ReceivableFormScreen() {
         <ReceivableSummaryCard dark title="Total Cash Borrowed" amountCentavos={quickAddTotal(draft)} caption="This amount will be recorded as a customer receivable." />
       </MotionContent>
       <InvDateField compact inputRef={dateInput} label="Due date (30 days default):" value={draft.dueDate} onChange={dueDate => update({ dueDate })} error={error('dueDate')} />
-      {!!failure && <Text accessibilityRole="alert" className=" type-micro-caption text-error-base">{failure}</Text>}
+      {!!failure && <MotionRegion><Text accessibilityRole="alert" className=" type-micro-caption text-error-base">{failure}</Text></MotionRegion>}
       <View className="gap-3 pt-2">
         <Button loading={saving} disabled={saving || !!savedRecord || (submitted && invalid)} onPress={submit}>Save Debt</Button>
         <Button variant="secondary" disabled={saving || !!savedRecord} onPress={back}>Cancel</Button>

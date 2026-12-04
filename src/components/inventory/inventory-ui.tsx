@@ -1,7 +1,7 @@
 import { MoneyInput } from '@/components/ui/money-input';
 import { KeyboardField, KeyboardAwareScrollView as ScrollView, KeyboardInput as TextInput, KeyboardViewport as KeyboardAvoidingView } from '@/components/ui/keyboard-aware-scroll-view';
 import { ChoiceChip } from '@/components/ui/choice-chip';
-import { MotionRegion } from '@/components/ui/motion-content';
+import { MotionRegion, MotionSurface } from '@/components/ui/motion-content';
 import { MotionPressable } from '@/components/ui/motion-pressable';
 import { MotionModal as Modal } from '@/components/ui/motion-modal';
 import { useTranslation } from '@/i18n/use-translation';
@@ -129,16 +129,16 @@ export function InvField({ label, error, inputRef, style, trailing, fieldFooter,
         accessibilityHint={props.accessibilityHint ?? 'Opens the date picker.'} onPress={onFieldPress}
         style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>{renderInput(true)}</MotionPressable>
     : renderInput(false);
-  if (!presentation && !batch) return <KeyboardField className="gap-1">{!hideLabel && <InvLabel label={label} />}<View className="min-h-12 flex-row items-center rounded-control border bg-white" style={{ borderColor: error ? tokens.color.errorBase : tokens.color.borderOutline }}>
+  if (!presentation && !batch) return <KeyboardField className="gap-1">{!hideLabel && <InvLabel label={label} />}<MotionSurface className="min-h-12 flex-row items-center rounded-control border bg-white" style={{ borderColor: error ? tokens.color.errorBase : tokens.color.borderOutline }}>
     {money && <Text accessibilityElementsHidden className="pl-4 type-body-primary text-text-primary">₱</Text>}
     {input}{trailing}
-    </View>
+    </MotionSurface>
     {!!fieldFooter && <View pointerEvents="none" style={{ alignSelf: 'flex-end', marginTop: 4 }}>{fieldFooter}</View>}
     {!!error && <MotionRegion><Text accessibilityRole="alert" className=" type-helper text-error-base">{error}</Text></MotionRegion>}
   </KeyboardField>;
-  return <KeyboardField className="gap-1">{!hideLabel && <InvLabel label={label} />}<View className="flex-row items-center bg-white" style={{ minHeight: tokens.button.height, borderWidth: 1, borderRadius: tokens.radius.control, borderColor: error ? tokens.color.errorBase : tokens.color.borderOutline, position: fieldFooter ? 'relative' : undefined }}>
+  return <KeyboardField className="gap-1">{!hideLabel && <InvLabel label={label} />}<MotionSurface className="flex-row items-center bg-white" style={{ minHeight: tokens.button.height, borderWidth: 1, borderRadius: tokens.radius.control, borderColor: error ? tokens.color.errorBase : tokens.color.borderOutline, position: fieldFooter ? 'relative' : undefined }}>
     {money && <Text accessibilityElementsHidden style={{ paddingLeft: batch ? 8 : 16, color: tokens.color.textPrimary, fontFamily: tokens.typography.weights.regular, fontSize: tokens.typography.bodyPrimary.fontSize, lineHeight: tokens.typography.bodyPrimary.lineHeight }}>₱</Text>}
-    {input}{trailing}{fieldFooter && <View pointerEvents="none" style={{ position: 'absolute', right: 12, bottom: 6 }}>{fieldFooter}</View>}</View>
+    {input}{trailing}{fieldFooter && <View pointerEvents="none" style={{ position: 'absolute', right: 12, bottom: 6 }}>{fieldFooter}</View>}</MotionSurface>
     {!!error && <MotionRegion><Text accessibilityRole="alert" className=" type-helper text-error-base">{error}</Text></MotionRegion>}
   </KeyboardField>;
 }

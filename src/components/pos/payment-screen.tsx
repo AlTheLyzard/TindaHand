@@ -3,7 +3,8 @@ import { Button, IconButton } from '@/components/ui/button';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Keyboard, Platform, Text, View, useWindowDimensions, type TextInputInstance, type ViewInstance } from 'react-native';
-import { MotionContent } from '@/components/ui/motion-content';
+import { MotionContent, MotionRegion } from '@/components/ui/motion-content';
+import { AnimatedPesoValue } from '@/components/receivables/receivables-ui';
 import { PosDialog } from '@/components/pos/pos-dialog';
 import { PosChip } from '@/components/pos/pos-chip';
 import { PosFrame, posHref, type PosRouteBase } from '@/components/pos/pos-frame';
@@ -34,7 +35,7 @@ export function PaymentScreen({ owner, basePath = '/owner-pos', allowPartialPaym
   owner: OwnerIdentity; basePath?: PosRouteBase; allowPartialPayment?: boolean;
 }) {
   const metrics = usePosMetrics();
-  const { width: viewportWidth } = useWindowDimensions();
+  const { width: viewportWidth, fontScale } = useWindowDimensions();
   const { selection, paymentDraft: draft, updatePayment, completeOrder, clear, hasStockConflict, customers } = usePos();
   const preview = useContentPreview();
   const [attempted, setAttempted] = useState(false);
@@ -146,7 +147,8 @@ export function PaymentScreen({ owner, basePath = '/owner-pos', allowPartialPaym
             ? <EmptyState icon="cart" title="Your cart is empty" description="Select products before making a payment." action="Browse Products" onAction={() => { preview.reset(); router.navigate(posHref(basePath)); }} /> : <>
             <View className="rounded-card bg-action p-5">
               <Text className=" type-label-nav text-white">Total Amount Payable · {cartCountsLabel(selection)}</Text>
-              <Text accessibilityLiveRegion="polite" className="mt-3 type-large-metric text-white">Total: {formatPesos(summary.totalCentavos)}</Text>
+              <AnimatedPesoValue centavos={summary.totalCentavos} prefix="Total: " animateOnMount={false} multiline accessibilityLiveRegion="polite"
+                className="mt-3 type-large-metric text-white" style={{ lineHeight: tokens.typography.largeMetric.lineHeight * fontScale }} />
             </View>
             <ScrollView testID="payment-mode-selector" horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
                style={{ flexGrow: 0, marginHorizontal: -8, marginTop: 8, marginBottom: 16 }}
@@ -156,7 +158,7 @@ export function PaymentScreen({ owner, basePath = '/owner-pos', allowPartialPaym
                   disabled={busy} onPress={() => update({ method })} label={modeLabels[method]} />)}
               </View>
             </ScrollView>
-            {hasStockConflict && <Text accessibilityRole="alert" className="mb-3 type-micro-caption" style={{ color: tokens.color.errorBase }}>Stock changed. Return to your cart and review the unavailable quantities.</Text>}
+            {hasStockConflict && <MotionRegion><Text accessibilityRole="alert" className="mb-3 type-micro-caption" style={{ color: tokens.color.errorBase }}>Stock changed. Return to your cart and review the unavailable quantities.</Text></MotionRegion>}
             <View className="gap-4 rounded-card bg-white p-4" style={{ zIndex: 1 }}>
               {partial && <>
                 <PaymentCustomerField inputRef={customerInput} customers={customers} draft={draft} update={update}
@@ -166,7 +168,7 @@ export function PaymentScreen({ owner, basePath = '/owner-pos', allowPartialPaym
                   <View accessibilityRole="radiogroup" accessibilityLabel="Partial Payment method" className="flex-row gap-2">
                     {(['cash', 'gcash'] as const).map(partialMethod => <PosChip key={partialMethod} radio selected={draft.partialMethod === partialMethod} onPress={() => update({ partialMethod })} label={modeLabels[partialMethod]} />)}
                   </View>
-                  {attempted && errors.tender && <Text accessibilityRole="alert" className="mt-2 type-micro-caption text-error-base">Choose Cash or GCash for the amount paid now.</Text>}
+                  {attempted && errors.tender && <MotionRegion><Text accessibilityRole="alert" className="mt-2 type-micro-caption text-error-base">Choose Cash or GCash for the amount paid now.</Text></MotionRegion>}
                 </View>
               </>}
               {amounts.cashRaw !== null && <PaymentAmountField inputRef={cashInput} label={split ? 'Cash Amount Received' : partial ? 'Amount Paid' : 'Amount Received'} value={amounts.cashRaw}
@@ -193,7 +195,8 @@ export function PaymentScreen({ owner, basePath = '/owner-pos', allowPartialPaym
                   <Text className=" type-micro-financial-rate text-text-secondary">{partial || amounts.remainingCentavos > 0
                     ? `${formatPesos(summary.totalCentavos)} − ${formatPesos(amounts.paidCentavos)} = ${formatPesos(amounts.remainingCentavos)}`
                     : errors.gcash === 'overpayment' ? 'Review the GCash amount before completing the order.' : `${formatPesos(amounts.paidCentavos)} − ${formatPesos(summary.totalCentavos)} = ${formatPesos(amounts.changeCentavos)}`}</Text>
-                  <Text testID="payment-balance-amount" className=" type-large-metric" style={{ color: tokens.color.darkNavy }}>{formatPesos(balanceAmount)}</Text>
+                  <AnimatedPesoValue testID="payment-balance-amount" centavos={balanceAmount} animateOnMount={false} multiline
+                    className="type-large-metric" style={{ lineHeight: tokens.typography.largeMetric.lineHeight * fontScale, color: tokens.color.darkNavy }} />
                 </View>
                 <View testID="payment-change-breakdown" className={compactChangeCard ? 'gap-2' : 'min-w-0 flex-1 gap-2'}>
                   <Text className="self-end text-right type-button-cta text-text-primary">Change breakdown</Text>
@@ -210,9 +213,9 @@ export function PaymentScreen({ owner, basePath = '/owner-pos', allowPartialPaym
                 </View>
               </View>
             </View>
-            {attempted && amountError && <Text accessibilityRole="alert" className="mt-3 type-micro-caption text-error-base">{amountError}</Text>}
+            {attempted && amountError && <MotionRegion><Text accessibilityRole="alert" className="mt-3 type-micro-caption text-error-base">{amountError}</Text></MotionRegion>}
             {attempted && errors.amount === 'fullyPaid' && draft.partialMethod && <Button variant="text" fullWidth={false} compact style={{ alignSelf: 'flex-start' }} onPress={() => update(draft.partialMethod === 'cash' ? { method: 'cash', cashAmount: draft.partialAmount } : { method: 'gcash', gcashAmount: draft.partialAmount, gcashReference: draft.partialReference })}>{["Use ", modeLabels[draft.partialMethod], "for full payment"].join('')}</Button>}
-            {!!failure && <Text accessibilityRole="alert" className="mt-3 type-micro-caption text-error-base">{failure}</Text>}
+            {!!failure && <MotionRegion><Text accessibilityRole="alert" className="mt-3 type-micro-caption text-error-base">{failure}</Text></MotionRegion>}
             <View className="mt-6 gap-3">
               <Button loading={busy} disabled={hasStockConflict} onPress={submit}>Complete Order</Button>
               <Button variant="secondary" onPress={() => { Keyboard.dismiss(); setCancelRequested(true); }}>Cancel Order</Button>

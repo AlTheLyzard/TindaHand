@@ -133,6 +133,12 @@ export interface AuthenticationService {
   }): Promise<
     import("./settings").SettingsResult<readonly OperatorPermission[]>
   >;
+  setOperatorPermissions(input: {
+    operatorId: string;
+    permissions: readonly OperatorPermission[];
+  }): Promise<
+    import("./settings").SettingsResult<readonly OperatorPermission[]>
+  >;
   restoreSession(): Promise<DeviceSession | null>;
   restoreRememberedIdentities(): Promise<RememberedIdentities>;
   switchAccount(role: AccountRole): Promise<void>;

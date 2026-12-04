@@ -6,12 +6,17 @@ import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useS
 import { useMotionReduced } from '@/state/motion';
 import { motion } from '@/constants/motion';
 
-/** Replay a whole card on route focus without remounting its content or changing layout. */
-export function FocusRise({ index, style, ...props }: ViewProps & { index: number }) {
+/** Replay a whole block on route focus without remounting its content or changing layout. */
+export function FocusRise({ index, active = true, stagger: staggerOverride, style, ...props }: ViewProps & { index: number; active?: boolean; stagger?: number }) {
   const reduced = useMotionReduced();
+  const focusRiseOffset = motion.focusRiseOffset;
+  const stagger = staggerOverride ?? motion.stagger ?? motion.focusRiseStagger;
+  const lastStaggerIndex = motion.maxStagger === undefined ? index : Math.max(0, motion.maxStagger - 1);
+  const staggerIndex = Math.max(0, Math.min(index, lastStaggerIndex));
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, undefined>>>();
   const progress = useSharedValue(reduced ? 1 : 0);
   const reducedRef = useRef(reduced);
+  const activeRef = useRef(active);
   const cancelVisit = useRef<(() => void) | undefined>(undefined);
 
   useLayoutEffect(() => {
@@ -23,9 +28,16 @@ export function FocusRise({ index, style, ...props }: ViewProps & { index: numbe
     }
   }, [progress, reduced]);
 
-  // Only focus starts an entrance. Preference changes can finish it, never restart it.
+  // Route focus starts an entrance; active lets mounted overlays replay when presented.
   useFocusEffect(useCallback(() => {
-    let active = true;
+    const presentedNow = active && !activeRef.current;
+    activeRef.current = active;
+    if (!active) {
+      cancelAnimation(progress);
+      progress.set(1);
+      return;
+    }
+    let visitActive = true;
     let started = false;
     let fallback: ReturnType<typeof setTimeout> | undefined;
     let removeStart: (() => void) | undefined;
@@ -36,7 +48,7 @@ export function FocusRise({ index, style, ...props }: ViewProps & { index: numbe
       removeEnd?.();
     };
     const finish = () => {
-      active = false;
+      visitActive = false;
       clearPending();
       cancelAnimation(progress);
       progress.set(1);
@@ -44,12 +56,12 @@ export function FocusRise({ index, style, ...props }: ViewProps & { index: numbe
     cancelVisit.current = finish;
     cancelAnimation(progress);
     const start = () => {
-      if (!active || started) return;
+      if (!visitActive || started) return;
       started = true;
       clearPending();
       if (reducedRef.current) { progress.set(1); return; }
-      progress.set(withDelay(index * 60, withTiming(1, {
-        duration: 400,
+      progress.set(withDelay(staggerIndex * stagger, withTiming(1, {
+        duration: motion.focusRiseDuration,
         easing: Easing.out(Easing.cubic),
         reduceMotion: ReduceMotion.Never,
       }), ReduceMotion.Never));
@@ -57,7 +69,7 @@ export function FocusRise({ index, style, ...props }: ViewProps & { index: numbe
     if (reducedRef.current) progress.set(1);
     else {
       progress.set(0);
-      if (Platform.OS === 'web') start();
+      if (Platform.OS === 'web' || presentedNow) start();
       else {
         // Native focus precedes presentation. Let the full entrance happen
         // after onAppear, rather than spending it behind the stack transition.
@@ -80,11 +92,11 @@ export function FocusRise({ index, style, ...props }: ViewProps & { index: numbe
       finish();
       if (cancelVisit.current === finish) cancelVisit.current = undefined;
     };
-  }, [index, navigation, progress]));
+  }, [active, navigation, progress, stagger, staggerIndex]));
 
   const entrance = useAnimatedStyle(() => ({
     opacity: reduced ? 1 : progress.value,
-    transform: [{ translateY: reduced ? 0 : (1 - progress.value) * 20 }],
+    transform: [{ translateY: reduced ? 0 : (1 - progress.value) * focusRiseOffset }],
   }));
 
   return <Animated.View {...props} collapsable={false} pointerEvents="box-none" style={[style, entrance]} />;

@@ -8,22 +8,31 @@ import { SettingsFrame, settingsRoot } from './settings-frame';
 import { SettingsCard, SettingsDescription, SettingsRow, SettingsSection } from './settings-ui';
 import { SettingsIcon } from './settings-icon';
 import { Button } from '@/components/ui/button';
+import { FocusRise } from '@/components/ui/focus-rise';
 import { useAuthFlow } from '@/state/auth-flow';
 import { useTranslation } from '@/i18n/use-translation';
 
 export function SettingsLandingScreen() {
-  return <SettingsFrame title="Settings" parent="/owner-dashboard" storefrontArtwork={false}>
-    <View className="mb-3"><SettingsDescription>Make TindaHand work for your store</SettingsDescription></View>
-    <SettingsSection>PREFERENCES</SettingsSection>
-    <SettingsRow title="Language" description="English" icon="language" onPress={() => router.navigate(`${settingsRoot}/language`)} />
-    <View className="h-1" /><SettingsSection>SECURITY</SettingsSection>
-    <SettingsRow title="Security & Access" description="Change PIN" icon="security" onPress={() => router.navigate(`${settingsRoot}/security`)} />
-    <SettingsRow title="Kahera Management" description="Add and manage your store's cashiers." icon="manageOperators" onPress={() => router.navigate(`${settingsRoot}/users`)} />
-    <View className="h-1" /><SettingsSection>STORE TOOLS</SettingsSection>
-    <SettingsRow title="Data Management" description="Data synchronization and device storage." icon="data" onPress={() => router.navigate(`${settingsRoot}/data`)} />
-    <View className="h-1" /><SettingsSection>HELP & SUPPORT</SettingsSection>
-    <SettingsRow title="App Guide & Tutorial" description="Learn how to use TindaHand" icon="help" onPress={() => router.navigate(`${settingsRoot}/guide`)} />
-    <SettingsRow title="Replay App Walkthrough" description="View the introduction again" icon="replay" onPress={() => router.navigate(`${settingsRoot}/replay`)} />
+  return <SettingsFrame title="Settings" parent="/owner-dashboard" storefrontArtwork={false} focusRiseHeader>
+    <FocusRise index={1}><View className="mb-3"><SettingsDescription>Make TindaHand work for your store</SettingsDescription></View></FocusRise>
+    <FocusRise index={2}><View>
+      <SettingsSection>PREFERENCES</SettingsSection>
+      <SettingsRow title="Language" description="English" icon="language" onPress={() => router.navigate(`${settingsRoot}/language`)} />
+    </View></FocusRise>
+    <FocusRise index={3}><View>
+      <View className="h-1" /><SettingsSection>SECURITY</SettingsSection>
+      <SettingsRow title="Security & Access" description="Change PIN" icon="security" onPress={() => router.navigate(`${settingsRoot}/security`)} />
+      <SettingsRow title="Kahera Management" description="Add and manage your store's cashiers." icon="manageOperators" onPress={() => router.navigate(`${settingsRoot}/users`)} />
+    </View></FocusRise>
+    <FocusRise index={4}><View>
+      <View className="h-1" /><SettingsSection>STORE TOOLS</SettingsSection>
+      <SettingsRow title="Data Management" description="Data synchronization and device storage." icon="data" onPress={() => router.navigate(`${settingsRoot}/data`)} />
+    </View></FocusRise>
+    <FocusRise index={5}><View>
+      <View className="h-1" /><SettingsSection>HELP & SUPPORT</SettingsSection>
+      <SettingsRow title="App Guide & Tutorial" description="Learn how to use TindaHand" icon="help" onPress={() => router.navigate(`${settingsRoot}/guide`)} />
+      <SettingsRow title="Replay App Walkthrough" description="View the introduction again" icon="replay" onPress={() => router.navigate(`${settingsRoot}/replay`)} />
+    </View></FocusRise>
   </SettingsFrame>;
 }
 export function LanguageScreen({ parent }: { parent?: Href } = {}) {

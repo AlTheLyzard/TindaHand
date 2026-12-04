@@ -9,7 +9,9 @@ import { DashboardNavigation } from '@/components/dashboard/dashboard-navigation
 import { MainHeader } from '@/components/dashboard/main-header';
 import { OperatorHeader } from '@/components/operator/operator-header';
 import { Button } from '@/components/ui/button';
+import { MotionSurface, MotionText } from '@/components/ui/motion-content';
 import { PosBackButton } from '@/components/pos/pos-back-button';
+import { FocusRise } from '@/components/ui/focus-rise';
 import { useNavigationHeight } from '@/state/navigation-motion';
 import type { NavigationLabelKey } from '@/i18n';
 import { useTranslation } from '@/i18n/use-translation';
@@ -24,11 +26,12 @@ export function posHref(basePath: PosRouteBase, child?: 'cart' | 'payment') {
   return child === 'cart' ? '/operator-pos/cart' : child === 'payment' ? '/operator-pos/payment' : '/operator-pos';
 }
 
-export function PosFrame({ owner, step, onPos, children, backAction, basePath = '/owner-pos', title }: {
+export function PosFrame({ owner, step, onPos, children, backAction, basePath = '/owner-pos', title, focusEntrance = true }: {
   owner: OwnerIdentity; step: 'select' | 'cart' | 'payment'; onPos: () => void; children: ReactNode;
   backAction?: { label: string; onPress: () => void };
   basePath?: PosRouteBase;
   title?: string;
+  focusEntrance?: boolean;
 }) {
   const { t } = useTranslation();
   const metrics = usePosMetrics();
@@ -45,19 +48,20 @@ export function PosFrame({ owner, step, onPos, children, backAction, basePath = 
   const navigationSpace = navigationHeight + insets.bottom;
   const showNavigation = step === 'select' && !keyboardVisible;
   const contentBottomPadding = showNavigation ? navigationSpace : step === 'cart' ? 0 : insets.bottom;
+  const titleBlock = <View className="w-full max-w-[460px] self-center" style={{ paddingHorizontal: metrics.gutter, paddingTop: metrics.titleTop }}>
+    <View className="flex-row items-center gap-2">
+      {backAction && <PosBackButton {...backAction} />}
+      <Text testID="pos-title" accessibilityRole="header" className="flex-1 type-h1-display text-brand" style={{ lineHeight: tokens.typography.h1Display.lineHeight * fontScale }}>{title ?? t('pos.title')}</Text>
+    </View>
+    <View className="flex-row gap-2" style={{ marginTop: metrics.stepsTop, marginBottom: metrics.stepsBottom }}>
+      {(['select', 'cart', 'payment'] as const).map(value => <MotionSurface key={value} className="flex-1 border-t-2 pt-2" style={{ borderColor: value === 'select' || step === 'payment' || (value === 'cart' && step === 'cart') ? tokens.color.royalBlue : tokens.color.iceContainer }}>
+        <MotionText accessibilityState={{ selected: value === step }} className="type-helper" style={{ color: value === 'select' || step === 'payment' || (value === 'cart' && step === 'cart') ? tokens.color.royalBlue : tokens.color.textSecondary }}>{t(`pos.step.${value}`)}</MotionText>
+      </MotionSurface>)}
+    </View>
+  </View>;
   return <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-canvas">
     {step === 'select' && (owner && basePath === '/owner-pos' ? <MainHeader /> : <OperatorHeader />)}
-    <View className="w-full max-w-[460px] self-center" style={{ paddingHorizontal: metrics.gutter, paddingTop: metrics.titleTop }}>
-      <View className="flex-row items-center gap-2">
-        {backAction && <PosBackButton {...backAction} />}
-        <Text testID="pos-title" accessibilityRole="header" className="flex-1 type-h1-display text-brand" style={{ lineHeight: tokens.typography.h1Display.lineHeight * fontScale }}>{title ?? t('pos.title')}</Text>
-      </View>
-      <View className="flex-row gap-2" style={{ marginTop: metrics.stepsTop, marginBottom: metrics.stepsBottom }}>
-        {(['select', 'cart', 'payment'] as const).map(value => <View key={value} className="flex-1 border-t-2 pt-2" style={{ borderColor: value === 'select' || step === 'payment' || (value === 'cart' && step === 'cart') ? tokens.color.royalBlue : tokens.color.iceContainer }}>
-          <Text accessibilityState={{ selected: value === step }} className=" type-helper" style={{ color: value === 'select' || step === 'payment' || (value === 'cart' && step === 'cart') ? tokens.color.royalBlue : tokens.color.textSecondary }}>{t(`pos.step.${value}`)}</Text>
-        </View>)}
-      </View>
-    </View>
+    {step === 'select' && focusEntrance ? <FocusRise index={0}>{titleBlock}</FocusRise> : titleBlock}
     <View className="flex-1" style={{ paddingBottom: contentBottomPadding }}>{children}</View>
     {showNavigation && <DashboardNavigation onHome={() => { Keyboard.dismiss(); router.navigate(basePath === '/owner-pos' ? '/owner-dashboard' : posHref(basePath)); }} onPos={onPos} onUnavailable={setNotice} />}
     <Modal visible={!!notice} onRequestClose={() => setNotice(null)}>
