@@ -4,6 +4,7 @@ import { SettingsCard } from "@/components/settings/settings-ui";
 import { Button } from "@/components/ui/button";
 import { useOwnerProfile } from "@/hooks/use-owner-profile";
 import { authenticationService } from "@/services/authentication";
+import { clearToken } from "@/services/token-storage";
 import { useAuthFlow } from "@/state/auth-flow";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -129,6 +130,10 @@ export function ProfileScreen() {
               setLogout(false);
               void authenticationService
                 .logout()
+                // Remove the JWT so a foreground refreshSession() cannot silently
+                // restore the session. Queued offline sales live in a separate
+                // file (pending-sales) and are intentionally kept.
+                .then(() => clearToken())
                 .then(() => {
                   flow.clear();
                   if (router.canDismiss()) router.dismissAll();

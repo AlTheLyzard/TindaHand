@@ -22,6 +22,7 @@ import { useAuthFlow } from '@/state/auth-flow';
 import { useOperatorProfileDraft } from '@/state/operator-profile-draft';
 import { useSettings } from '@/state/settings';
 import { authenticationService } from '@/services/authentication';
+import { clearToken } from '@/services/token-storage';
 import { AVATAR_IN_USE, avatarInUse } from '@/services/avatars';
 import { validateOperatorProfile } from '@/utils/settings';
 import type { AvatarId } from '@/types/profile';
@@ -58,6 +59,9 @@ export function OperatorProfileScreen() {
     setLogoutVisible(false);
     try {
       await authenticationService.logout();
+      // Remove the JWT so a foreground refreshSession() cannot silently restore
+      // the session. Queued offline sales (pending-sales) are intentionally kept.
+      await clearToken();
       flow.clear();
       if (router.canDismiss()) router.dismissAll();
       router.replace({ pathname: '/login', params: { role: 'cashier' } });

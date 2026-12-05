@@ -1,4 +1,5 @@
 import { MOCK_AUTH_ENABLED } from "@/config/mock-auth";
+import { subscribePendingSalesSynced } from "@/services/pending-sales";
 import { getTransactions, readTransactions } from "@/services/transactions";
 import { useAuthFlow } from "@/state/auth-flow";
 import { useInventory } from "@/state/inventory";
@@ -120,6 +121,9 @@ export function useTransactions(kaheraIdFilter?: string) {
       setRevision((value) => value + 1);
     }, []),
   );
+
+  // Re-fetch once sales queued offline have been committed to the backend.
+  useEffect(() => subscribePendingSalesSynced(() => setRevision((value) => value + 1)), []);
 
   if (confirmedMode) {
     return {

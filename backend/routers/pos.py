@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from auth import get_current_user, require_role
-from models import Product, StockBatch, Sale, SaleLine, SaleTender, Customer, CustomerDebt, DebtPayment
+from models import Kahera, Product, StockBatch, Sale, SaleLine, SaleTender, Customer, CustomerDebt, DebtPayment
 from schemas import (
     CheckoutCommand, CheckoutResult, SaleOut, SalePaymentOut,
     SaleTenderOut, ProductSelection, ProductSelectionLine,
@@ -62,6 +62,27 @@ def greedy_coin_change(change_centavos: int) -> ChangeBreakdown:
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
+
+def _store_owner_id(db: Session, current_user: dict) -> int:
+    """
+    Return the May-Ari's DB id for the store this token belongs to.
+
+    Kahera tokens carry their *own* PK in db_id and the store owner's PK in
+    owner_db_id.  Using db_id directly for a Kahera would scope product lookups
+    and the new Sale row to the wrong store (checkout then fails with
+    "Product not found" and the sale never reaches the database).
+    """
+    if current_user["role"] == "cashier":
+        owner_db_id = current_user.get("owner_db_id")
+        if owner_db_id is not None:
+            return int(owner_db_id)
+        # Older Kahera tokens without owner_db_id: look it up.
+        kahera = db.query(Kahera).filter(Kahera.id == current_user["db_id"]).first()
+        if not kahera:
+            raise HTTPException(404, "Kahera account not found")
+        return kahera.owner_id
+    return current_user["db_id"]
+
 
 def _parse_centavos(raw: Optional[str]) -> Optional[int]:
     """Parse '120.50' → 12050, '120' → 12000. Returns None if blank/invalid."""
@@ -155,7 +176,7 @@ def list_customers(
     db: Session = Depends(get_db),
     current_user = Depends(get_current_user),
 ):
-    owner_id = current_user["db_id"]
+    owner_id = _store_owner_id(db, current_user)
     customers = db.query(Customer).filter(Customer.owner_id == owner_id).order_by(Customer.name).all()
     return [
         CustomerOut(id=c.id, ownerId=f"TH-MA-{c.owner_id:04d}", name=c.name)
@@ -198,7 +219,20 @@ def checkout(
     5. If partial payment, create a CustomerDebt + initial DebtPayment.
     6. Run Greedy Coin Change on cash change (returned to frontend).
     """
-    owner_id = current_user["db_id"]
+    owner_id = _store_owner_id(db, current_user)
+    # A Kahera always records sales as herself; only an owner token may attribute
+    # a sale to a Kahera explicitly (e.g. when replaying a Kahera's queued sale).
+    kahera_id = current_user["db_id"] if current_user["role"] == "cashier" else body.kahera_id
+
+    # Idempotency: the client generates the sale id and may retry the same
+    # checkout (request timed out after the server committed, or a queued
+    # offline sale being replayed).  Return the stored sale instead of
+    # deducting stock a second time or failing on the duplicate primary key.
+    existing = db.query(Sale).filter(Sale.id == body.id).first()
+    if existing:
+        if existing.owner_id != owner_id:
+            raise HTTPException(409, "Sale id already in use")
+        return CheckoutResult(sale=_build_sale_out(existing), change=None)
 
     if not body.selection:
         raise HTTPException(422, "Cart is empty")
@@ -311,7 +345,7 @@ def checkout(
     sale = Sale(
         id=body.id,
         owner_id=owner_id,
-        kahera_id=body.kahera_id,
+        kahera_id=kahera_id,
         customer_id=customer.id if customer else None,
         total_centavos=total_centavos,
         remaining_centavos=remaining_centavos,
@@ -404,7 +438,7 @@ def list_sales(
     db: Session = Depends(get_db),
     current_user = Depends(get_current_user),
 ):
-    owner_id = current_user["db_id"]
+    owner_id = _store_owner_id(db, current_user)
     sales = (
         db.query(Sale)
         .filter(Sale.owner_id == owner_id)
@@ -422,7 +456,7 @@ def get_sale(
     db: Session = Depends(get_db),
     current_user = Depends(get_current_user),
 ):
-    owner_id = current_user["db_id"]
+    owner_id = _store_owner_id(db, current_user)
     sale = db.query(Sale).filter(
         Sale.id == sale_id,
         Sale.owner_id == owner_id,

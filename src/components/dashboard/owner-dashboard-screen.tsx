@@ -4,7 +4,7 @@ import { MotionModal as Modal } from '@/components/ui/motion-modal';
 import { useTranslation } from '@/i18n/use-translation';
 import { Image as BackgroundImage } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ScrollViewInstance } from 'react-native';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +23,7 @@ import { emptyDashboardDemo } from '@/data/content-preview';
 import { getLocaleFormats, type NavigationLabelKey } from '@/i18n';
 import type { CashMovement, DashboardSummary } from '@/services/dashboard';
 import { getCashMovements, getDashboardData, getDashboardSummary } from '@/services/dashboard';
+import { subscribePendingSalesSynced } from '@/services/pending-sales';
 import { getTransactions } from '@/services/transactions';
 import type { TransactionRecord } from '@/types/transactions';
 import { useCashRegister } from '@/state/cash-register';
@@ -65,6 +66,8 @@ export function OwnerDashboardScreen({ owner, onLogout }: { owner: OwnerIdentity
       refreshDashboard();
     }, [refreshDashboard])
   );
+  // Re-fetch once sales queued offline have been committed to the backend.
+  useEffect(() => subscribePendingSalesSynced(refreshDashboard), [refreshDashboard]);
 
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();

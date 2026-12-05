@@ -1,14 +1,19 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 
+import { MOCK_AUTH_ENABLED } from "@/config/mock-auth";
+import { ApiError } from "@/services/api";
+import { enqueuePendingSale, flushPendingSales } from "@/services/pending-sales";
 import { checkout } from "@/services/pos";
 import { useAuthFlow } from "@/state/auth-flow";
 import { useInventory } from "@/state/inventory";
+import type { DeviceSession } from "@/types/auth";
 import type {
   ChangeBreakdown,
   PaymentDraft,
@@ -25,6 +30,21 @@ import { emptyPaymentDraft } from "@/utils/pos-payment";
 
 let orderSequence = 0;
 const newOrderId = () => `pos-${Date.now()}-${++orderSequence}`;
+
+/**
+ * How this session can reach the backend:
+ * - 'mock'          — dev-only mock auth; local state only.
+ * - 'offline-grace' — PIN verified offline, no JWT; sales are queued on disk.
+ * - 'confirmed'     — real JWT session; sales are committed to the backend.
+ */
+function backendMode(session: DeviceSession): "mock" | "offline-grace" | "confirmed" {
+  if (MOCK_AUTH_ENABLED) return "mock";
+  return session.id.startsWith("offline-grace-") ? "offline-grace" : "confirmed";
+}
+
+function storeOwnerId(session: DeviceSession) {
+  return session.role === "operator" ? session.ownerId : session.owner.id;
+}
 
 function usePosState() {
   const {
@@ -73,27 +93,55 @@ function usePosState() {
         return { success: false, change: null };
 
       completed.current.add(orderId);
-      const ownerId =
-        deviceSession.role === "operator"
-          ? deviceSession.ownerId
-          : deviceSession.owner.id;
+      const ownerId = storeOwnerId(deviceSession);
       const kaheraId =
         deviceSession.role === "operator" ? deviceSession.operatorId : null;
       const occurredAt = new Date().toISOString();
+      const command = {
+        id: orderId,
+        occurredAt,
+        selection,
+        draft: paymentDraft,
+        kaheraId,
+      };
+      const mode = backendMode(deviceSession);
 
       // 1. Commit to backend (stock deduction, sale record, greedy coin change).
+      //    The backend is the source of truth for the Dashboard and Transaction
+      //    History after logout/login, so a sale must never be kept only in
+      //    session memory: it is either committed, queued on disk, or rejected.
       let change: ChangeBreakdown | null = null;
-      try {
-        const result = await checkout({
-          id: orderId,
-          occurredAt,
-          selection,
-          draft: paymentDraft,
-          kaheraId,
-        });
-        change = result.change;
-      } catch {
-        // Offline or server error — fall back to local-only commit below.
+      if (mode === "confirmed") {
+        try {
+          const result = await checkout(command);
+          change = result.change;
+          // The connection works — push anything queued earlier as well.
+          void flushPendingSales(ownerId).catch(() => undefined);
+        } catch (error) {
+          if (error instanceof ApiError && error.status < 500) {
+            // The server answered and refused the sale (stock conflict, invalid
+            // payment, expired session…). Do not pretend it was saved.
+            completed.current.delete(orderId);
+            return { success: false, change: null };
+          }
+          // Network failure, timeout, or 5xx — the server may or may not have
+          // committed. Queue for replay; checkout is idempotent on the sale id.
+          try {
+            await enqueuePendingSale(ownerId, command);
+          } catch {
+            completed.current.delete(orderId);
+            return { success: false, change: null };
+          }
+        }
+      } else if (mode === "offline-grace") {
+        // No JWT yet — persist the sale so it is committed on the next
+        // confirmed login for this store instead of being lost on logout.
+        try {
+          await enqueuePendingSale(ownerId, command);
+        } catch {
+          completed.current.delete(orderId);
+          return { success: false, change: null };
+        }
       }
 
       // 2. Mirror into local inventory state so the UI stays consistent offline.
@@ -169,6 +217,16 @@ const PosContext = createContext<ReturnType<typeof usePosState> | null>(null);
 /** Cart drafts and completed records survive navigation for the current mock session. */
 function SessionPos({ children }: { children: ReactNode }) {
   const value = usePosState();
+  const { deviceSession } = useAuthFlow();
+  const syncOwnerId =
+    deviceSession && !deviceSession.locked && backendMode(deviceSession) === "confirmed"
+      ? storeOwnerId(deviceSession)
+      : null;
+  // Replay sales queued while offline (or during an offline-grace session)
+  // as soon as a confirmed session for this store is active.
+  useEffect(() => {
+    if (syncOwnerId) void flushPendingSales(syncOwnerId).catch(() => undefined);
+  }, [syncOwnerId]);
   return <PosContext.Provider value={value}>{children}</PosContext.Provider>;
 }
 
