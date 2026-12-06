@@ -12,7 +12,7 @@ from datetime import date, datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from database import get_db
 from auth import get_current_user, require_role
@@ -54,7 +54,18 @@ def _product_to_out(p: Product) -> ProductOut:
 
 
 def _recalc_stock(product: Product) -> None:
-    """Keep product.stock in sync with sum of batch quantities."""
+    """
+    Keep product.stock equal to the sum of its batch quantities.
+
+    SessionLocal uses autoflush=False, so a StockBatch added with db.add() (restock)
+    or removed with db.delete() (delete batch) is NOT yet visible through
+    product.batches. Flush the pending changes and reload the collection first,
+    otherwise the new lot is saved but product.stock (which POS reads) stays stale.
+    """
+    db = object_session(product)
+    if db is not None:
+        db.flush()
+        db.expire(product, ["batches"])
     product.stock = sum(b.quantity for b in product.batches if b.quantity > 0)
 
 

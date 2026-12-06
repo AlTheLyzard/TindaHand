@@ -28,7 +28,9 @@ function mapApiProduct(p: ReturnType<typeof Object.assign> & { id: string; name:
     category: p.category as InventoryProduct['category'],
     unitPriceCentavos: p.unitPriceCentavos,
     costCentavos: p.costCentavos,
-    stock: p.stock,
+    // One number for POS and Inventory: the sum of the batches (what Inventory shows).
+    // product.stock is only used for legacy products that have no batch rows.
+    stock: p.batches?.length ? p.batches.reduce((sum: number, b: ApiProductBatch) => sum + b.quantity, 0) : p.stock,
     expirationDate: p.expirationDate ?? '',
     note: p.note ?? localNote,
     photoUri: p.photoUri ?? undefined,
