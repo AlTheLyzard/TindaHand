@@ -142,13 +142,13 @@ export function postQuickAddEntry(record: QuickAddRecord): JournalEntry | null {
   }
 
   if (record.kind === 'storeDebt') {
-    // Treat store debt as inventory restock on credit
+    // Store debt = cash borrowed by the store (creditor + amount, no items)
     return {
       id: `local-storedebt-${record.id}`,
       date,
       occurredAt: record.occurredAt,
       description: `Store debt – ${record.name}`,
-      lines: lines(['inventory', amount, 0], ['payables', 0, amount]),
+      lines: lines(['cash', amount, 0], ['payables', 0, amount]),
     };
   }
 

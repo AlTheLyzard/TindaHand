@@ -36,5 +36,56 @@ class JournalOrderTest(unittest.TestCase):
         self.assertEqual([e.id for e in out], ["expense-a", "expense-b", "asset-entry-1"])
 
 
+class StoreDebtJournalTest(unittest.TestCase):
+    """A store debt is cash borrowed: Dr Cash / Cr Utang Ko (payables)."""
+
+    def setUp(self):
+        from datetime import datetime, timezone
+
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        import models
+        from database import Base
+
+        self.models = models
+        self.engine = create_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.db = sessionmaker(bind=self.engine)()
+        now = datetime(2026, 12, 5, 2, 0, tzinfo=timezone.utc)
+        self.db.add(models.MayAri(id=1, full_name="Owner", email="o@example.com", password_hash="x"))
+        self.db.add(models.StoreCreditor(id="c1", owner_id=1, name="Supplier"))
+        self.db.add(models.StoreDebt(
+            id="storedebt-1", owner_id=1, creditor_id="c1", name="Supplier",
+            original_amount_centavos=35000, occurred_at=now,
+        ))
+        self.db.add(models.StoreDebtPayment(
+            id="p1", owner_id=1, debt_id="storedebt-1", amount_centavos=10000,
+            occurred_at=datetime(2026, 12, 5, 3, 0, tzinfo=timezone.utc),
+        ))
+        self.db.commit()
+
+    def tearDown(self):
+        self.db.close()
+        self.engine.dispose()
+
+    def test_debt_then_payment_nets_cash_and_payables(self):
+        from routers.financial import build_journal_entries, cash_balance_from_entries
+
+        entries = build_journal_entries(self.db, 1)
+        debt = next(e for e in entries if e.id == "storedebt-storedebt-1")
+        self.assertEqual(
+            [(l.accountId, l.debit, l.credit) for l in debt.lines],
+            [("cash", 35000, 0), ("payables", 0, 35000)],
+        )
+        self.assertFalse(any(l.accountId == "inventory" for e in entries for l in e.lines))
+
+        # Cash: +₱350 borrowed, -₱100 paid = +₱250
+        self.assertEqual(cash_balance_from_entries(entries), 25000)
+        # Utang Ko: ₱350 credit - ₱100 debit = ₱250 owed
+        payables = sum(l.credit - l.debit for e in entries for l in e.lines if l.accountId == "payables")
+        self.assertEqual(payables, 25000)
+
+
 if __name__ == "__main__":
     unittest.main()

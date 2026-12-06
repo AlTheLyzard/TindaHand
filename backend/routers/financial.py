@@ -267,7 +267,9 @@ def build_journal_entries(db: Session, owner_id: int) -> List[JournalEntryOut]:
             ),
         ))
 
-    # ── 5. Store debts (bought on credit — debit inventory, credit payables) ─
+    # ── 5. Store debts (store borrowed money — debit cash, credit payables) ──
+    #   A store debt records only a creditor and an amount (no items), so it
+    #   is cash borrowed, not inventory bought on credit.
     store_debts = db.query(StoreDebt).filter(StoreDebt.owner_id == owner_id).all()
     for sd in store_debts:
         date = _manila_date(sd.occurred_at)
@@ -275,9 +277,9 @@ def build_journal_entries(db: Session, owner_id: int) -> List[JournalEntryOut]:
             id=f"storedebt-{sd.id}",
             occurredAt=_iso(sd.occurred_at),
             date=date,
-            description=f"Purchased on credit — {sd.name}",
+            description=f"Borrowed money — {sd.name}",
             lines=_lines(
-                ("inventory", sd.original_amount_centavos, 0),
+                ("cash", sd.original_amount_centavos, 0),
                 ("payables", 0, sd.original_amount_centavos),
             ),
         ))
