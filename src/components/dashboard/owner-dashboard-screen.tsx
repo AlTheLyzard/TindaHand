@@ -25,6 +25,7 @@ import { getLocaleFormats, type NavigationLabelKey } from '@/i18n';
 import type { CashMovement, DashboardSummary } from '@/services/dashboard';
 import { getCashMovements, getDashboardData, getDashboardSummary } from '@/services/dashboard';
 import { subscribePendingSalesSynced } from '@/services/pending-sales';
+import { FailedSalesNotice } from '@/components/pos/failed-sales-notice';
 import { getTransactions } from '@/services/transactions';
 import type { TransactionRecord } from '@/types/transactions';
 import { useCashRegister } from '@/state/cash-register';
@@ -180,6 +181,7 @@ export function OwnerDashboardScreen({ owner, onLogout }: { owner: OwnerIdentity
           <Text className="rounded-pill bg-accent-soft px-2 py-1 type-micro-caption text-text-primary">{t('roles.owner')}</Text>
           <Text className="rounded-pill bg-accent-soft px-2 py-1 type-micro-caption text-text-primary">{t('dashboard.identity', { id: owner.id, date: today })}</Text>
         </View>
+        {owner.mode === 'confirmed' && <FailedSalesNotice ownerId={owner.id} />}
         {owner.mode !== 'confirmed' && <Text accessibilityRole="alert" className="mb-4 mt-3 type-helper leading-[15px] text-text-secondary">{owner.mode === 'mock' ? t('auth.mock.session') : owner.mode === 'preview' ? t('dashboard.preview') : ''}{t('dashboard.demoDisclosure', { date: new Date(getDashboardData().asOf).toLocaleDateString(getLocaleFormats().date, dateOptions) })}</Text>}
         {onLogout && owner.mode !== 'confirmed' && <View className="mb-4"><Button variant="secondary" onPress={onLogout}>{t('auth.mock.logout')}</Button></View>}
         <MotionContent changeKey={preview.mode} className="gap-card-gap" style={{ marginTop: tokens.spacing.four }}>

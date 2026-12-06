@@ -12,6 +12,11 @@ export type InventoryProduct = PosProduct & {
   photoUri?: string;
   /** Optional for the existing catalog contract; legacy records adapt to one batch. */
   batches?: StockBatch[];
+  /** Starting stock recorded once when the product was added (demo ledger only; never changed by edits/restocks). */
+  openingQuantity?: number;
+  openingCostCentavos?: number;
+  /** ISO timestamp the product was added — dates its opening-stock journal entry. */
+  createdAt?: string;
 };
 export type StockBatch = { id: string; quantity: number } & (
   { noExpiry: true; expirationDate: null } | { noExpiry: false; expirationDate: string }

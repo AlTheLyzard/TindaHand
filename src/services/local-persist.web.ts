@@ -1,7 +1,7 @@
 /** Web preview variant of local-persist: same API backed by localStorage. */
 
 const PREFIX = 'tindahand-local:';
-const KEYS = ['pos-sales', 'pending-sales', 'quick-add-records', 'payable-payments', 'cash-added'];
+const KEYS = ['pos-sales', 'pending-sales', 'failed-sales', 'quick-add-records', 'payable-payments', 'cash-added'];
 
 function storageKey(ownerId: string, key: string) {
   return `${PREFIX}${ownerId.replace(/[^a-zA-Z0-9_-]/g, '_')}_${key}`;

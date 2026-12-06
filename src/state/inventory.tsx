@@ -5,11 +5,14 @@ import {
   getProducts,
   loadMockInventory,
 } from '@/services/inventory';
+import { getCustomers } from '@/services/receivables';
+import { MOCK_AUTH_ENABLED } from '@/config/mock-auth';
 import { useAuthFlow } from '@/state/auth-flow';
 import type { AssetClassification, BusinessAsset, InventoryProduct } from '@/types/inventory';
 import type { Customer } from '@/types/pos';
 import { inventoryReducer, type InventoryAction, type InventoryStore } from '@/utils/inventory';
 import { customerNameKey } from '@/utils/pos-checkout';
+import { withServerCustomers } from '@/utils/pos-customers';
 import { hasCapability } from '@/utils/operator-access';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
@@ -41,8 +44,15 @@ function SessionInventory({ children }: { children: ReactNode }) {
   // Cash On Hand / Shelves / Refrigerator fixtures are for mock sessions only
   // (Issue #4). Their real assets are loaded from the API below.
   const ownerConfirmed = auth.owner?.mode === 'confirmed';
+  // Any real account (owner OR Kahera, online or offline-grace) starts with no demo
+  // customers, debts or payments. Real customers aren't cached on the device, so an
+  // offline-grace session stays empty until it reconnects; a server-backed session
+  // loads the store's customers from GET /pos/customers.
+  const realAccount = !MOCK_AUTH_ENABLED && !!auth.deviceSession;
+  const serverBacked = realAccount && !auth.deviceSession!.id.startsWith('offline-grace-');
   const [store, setStore] = useState<InventoryStore>(() => {
     const initial = loadMockInventory();
+    if (realAccount) return { ...initial, assets: serverBacked ? [] : initial.assets, pos: { customers: [], sales: [], debts: [] }, receivablePayments: [] };
     return ownerConfirmed ? { ...initial, assets: [] } : initial;
   });
   const current = useRef(store);
@@ -74,9 +84,25 @@ function SessionInventory({ children }: { children: ReactNode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.deviceSession?.id, ownerConfirmed]);
 
+  /** Load the store's real customers (GET /pos/customers) into the POS/receivable suggestions. */
+  const syncCustomers = useCallback(async () => {
+    if (!serverBacked || !auth.deviceSession || auth.deviceSession.locked) return;
+    try {
+      const serverCustomers = await getCustomers();
+      setStore(previous => {
+        const next = withServerCustomers(previous, serverCustomers);
+        current.current = next;
+        return next;
+      });
+    } catch {
+      // Offline or server error — keep whatever customers are already in state.
+    }
+  }, [auth.deviceSession, serverBacked]);
+
   /** Fetch products from the API and replace the store's product list with the result. */
   const refetchProducts = useCallback(async () => {
     if (!auth.deviceSession || auth.deviceSession.locked) return;
+    void syncCustomers();
     try {
       const apiProducts = await getProducts();
       // Trust the API's answer — even an empty array means "this store has no
@@ -92,7 +118,7 @@ function SessionInventory({ children }: { children: ReactNode }) {
     } catch {
       // Offline or server error — keep whatever is already in state.
     }
-  }, [auth.deviceSession]);
+  }, [auth.deviceSession, syncCustomers]);
 
   // Try to load real products from the API on session start.
   // The store always starts with mock data (loadMockInventory), so if the API
@@ -102,6 +128,7 @@ function SessionInventory({ children }: { children: ReactNode }) {
     // Only fetch when there's an active authenticated session (owner or kahera).
     if (!auth.deviceSession || auth.deviceSession.locked) return;
     let cancelled = false;
+    void syncCustomers();
     getProducts().then(apiProducts => {
       if (cancelled) return;
       // Trust the API's answer — even an empty array means "this store has no

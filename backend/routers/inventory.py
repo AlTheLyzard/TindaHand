@@ -145,6 +145,10 @@ def create_product(
 
     db.flush()
     _recalc_stock(product)
+    # Record the starting stock once, at creation. product.stock is the sum of the
+    # batches just created; later edits/restocks never touch these two columns.
+    product.opening_quantity = product.stock
+    product.opening_cost_centavos = body.costCentavos
     db.commit()
     db.refresh(product)
     return _product_to_out(product)

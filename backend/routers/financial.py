@@ -123,6 +123,25 @@ def build_journal_entries(db: Session, owner_id: int) -> List[JournalEntryOut]:
     """
     entries: List[JournalEntryOut] = []
 
+    # ── 0. Opening stock ─────────────────────────────────────────────────────
+    #   Stock a product started with (owner's own goods, not bought with till
+    #   cash): Dr Paninda (inventory) / Cr Puhunan (capital) at cost × quantity,
+    #   dated the product's creation. Products with unknown starting stock
+    #   (NULL, created before it was tracked) post nothing.
+    for product in db.query(Product).filter(Product.owner_id == owner_id).all():
+        qty = product.opening_quantity or 0
+        unit_cost = product.opening_cost_centavos or 0
+        value = qty * unit_cost
+        if value <= 0:
+            continue
+        entries.append(JournalEntryOut(
+            id=f"openstock-{product.id}",
+            occurredAt=_iso(product.created_at),
+            date=_manila_date(product.created_at),
+            description=f"Opening stock — {product.name}",
+            lines=_lines(("inventory", value, 0), ("capital", 0, value)),
+        ))
+
     # ── 1. Sales ─────────────────────────────────────────────────────────────
     sales = db.query(Sale).filter(Sale.owner_id == owner_id).all()
     debts = db.query(CustomerDebt).filter(CustomerDebt.owner_id == owner_id).all()

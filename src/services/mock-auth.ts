@@ -41,7 +41,7 @@ async function extractDetail(res: Response): Promise<string | undefined> {
 export type LoginResult =
   | { status: "ok"; token: string; name: string }
   | { status: "invalid"; message?: string }
-  | { status: "locked" }
+  | { status: "locked"; message?: string }
   | { status: "error"; message: string };
 
 export type KaheraLoginResult =
@@ -88,7 +88,9 @@ export async function loginOwner(
       const message = await extractDetail(res);
       return { status: "invalid", message };
     }
-    if (res.status === 423 || res.status === 429) return { status: "locked" };
+    if (res.status === 423 || res.status === 429) {
+      return { status: "locked", message: await extractDetail(res) };
+    }
     return { status: "error", message: `Server error ${res.status}` };
   } catch {
     return {

@@ -209,6 +209,26 @@ export function postCashAddedEntry(amountCentavos: number, occurredAt: string): 
   };
 }
 
+/**
+ * Opening stock for a product added with a starting quantity (owner's own goods,
+ * not paid from the till):  Debit Paninda (inventory), Credit Puhunan (capital)
+ * at cost × starting quantity, dated when the product was added.
+ * Products without recorded opening data (demo catalog, legacy) post nothing.
+ */
+export function postOpeningStockEntry(product: InventoryProduct): JournalEntry | null {
+  const quantity = product.openingQuantity ?? 0;
+  const cost = product.openingCostCentavos ?? 0;
+  const value = quantity * cost;
+  if (!product.createdAt || !Number.isSafeInteger(value) || value <= 0) return null;
+  return {
+    id: `openstock-${product.id}`,
+    date: manilaDate(product.createdAt),
+    occurredAt: product.createdAt,
+    description: `Opening stock — ${product.name}`,
+    lines: lines(['inventory', value, 0], ['capital', 0, value]),
+  };
+}
+
 export type LocalLedgerInput = {
   sales: readonly LocalSale[];
   quickAddRecords: readonly QuickAddRecord[];
@@ -227,6 +247,11 @@ export type LocalLedgerInput = {
  */
 export function buildLocalJournalEntries(input: LocalLedgerInput): JournalEntry[] {
   const entries: JournalEntry[] = [];
+
+  for (const product of input.products) {
+    const opening = postOpeningStockEntry(product);
+    if (opening) entries.push(opening);
+  }
 
   for (const sale of input.sales) {
     entries.push(...postSaleEntries(sale, input.products));

@@ -11,7 +11,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 const DIR_NAME = 'tindahand-local';
-const KEYS = ['pos-sales', 'pending-sales', 'quick-add-records', 'payable-payments', 'cash-added'];
+const KEYS = ['pos-sales', 'pending-sales', 'failed-sales', 'quick-add-records', 'payable-payments', 'cash-added'];
 
 function fileFor(ownerId: string, key: string) {
   // Sanitise ownerId so it's safe as a filename component.

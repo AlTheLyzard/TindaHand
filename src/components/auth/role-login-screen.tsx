@@ -167,7 +167,7 @@ export function RoleLoginScreen({
           const ownerId = id.trim().toUpperCase();
           void clearOfflineOwnerPinHash(ownerId);
           setNotice(
-            "Account locked due to too many failed attempts. Try again later.",
+            result.message ?? "Account locked due to too many failed attempts. Try again later.",
           );
         } else if (result.status === "invalid") {
           setNotice(result.message ?? "Invalid ID or PIN. Check your credentials and try again.");

@@ -75,6 +75,10 @@ def _run_migrations(engine):
         _add_column_if_missing(conn, dialect, "may_ari", "locked_until",
                                "TIMESTAMP" if dialect == "sqlite" else "TIMESTAMP WITH TIME ZONE")
 
+        # 4. product opening-stock columns (starting quantity/cost recorded at creation)
+        _add_column_if_missing(conn, dialect, "product", "opening_quantity", "INTEGER")
+        _add_column_if_missing(conn, dialect, "product", "opening_cost_centavos", "BIGINT")
+
 
 def _add_column_if_missing(conn, dialect, table, column, ddl):
     """Idempotent ALTER TABLE ADD COLUMN for SQLite and PostgreSQL."""

@@ -11,6 +11,7 @@ import { ProductCatalog, type ProductCatalogHandle } from './product-catalog';
 import { usePosMetrics } from './pos-metrics';
 import { usePushOnce } from '@/hooks/use-push-once';
 import { useInventory } from '@/state/inventory';
+import { FailedSalesNotice } from './failed-sales-notice';
 import { usePos } from '@/state/pos';
 import { useTranslation } from '@/i18n/use-translation';
 import type { OwnerIdentity } from '@/types/auth';
@@ -47,6 +48,7 @@ export function ProductBrowsingScreen({ owner, basePath = '/owner-pos', title, b
   return <PosFrame owner={owner} basePath={basePath} step="select" title={title} backAction={backAction} focusEntrance={!embeddedSelection} onPos={() => { Keyboard.dismiss(); catalog.current?.scrollToTop(); }}>
     {!embeddedSelection && <PaymentPreviewToast ownerMode={basePath === '/owner-pos'} />}
     <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {!embeddedSelection && owner.mode === 'confirmed' && <FailedSalesNotice ownerId={owner.id} />}
       <ProductCatalog ref={catalog} products={preview.empty ? [] : products} selection={selection} onAdd={add} preview={preview} searchPlaceholder={searchPlaceholder} showFilter focusEntrance={!embeddedSelection}
         control={__DEV__ && previewControl === 'controls' ? preview.control : null} onOpenInventory={() => { preview.reset(); router.navigate(basePath === '/owner-pos' ? '/owner-inventory' : '/operator-inventory'); }} />
       <View testID="pos-cart-sheet" className="w-full justify-center rounded-t-[14px] border border-outline bg-white py-3" style={{ minHeight: metrics.sheetHeight }}>

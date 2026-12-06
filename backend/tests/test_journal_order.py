@@ -313,5 +313,98 @@ class DebtDueDateUpdateTest(unittest.TestCase):
         db.close()
 
 
+class OpeningStockJournalTest(unittest.TestCase):
+    """Starting stock posts Dr Paninda / Cr Puhunan; later sales reduce Paninda."""
+
+    def setUp(self):
+        from datetime import datetime, timezone
+
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        import models
+        from database import Base
+
+        self.models = models
+        self.engine = create_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.db = sessionmaker(bind=self.engine)()
+        made = datetime(2026, 12, 1, 2, 0, tzinfo=timezone.utc)
+        self.db.add(models.MayAri(id=1, full_name="Owner", email="o@example.com", password_hash="x"))
+        self.db.add(models.Product(  # added with 20 pcs at P10 cost
+            id="prod-1", owner_id=1, name="Candy", category=models.ProductCategory.snacks,
+            unit_price_centavos=1500, cost_centavos=1000, stock=15,
+            opening_quantity=20, opening_cost_centavos=1000, created_at=made,
+        ))
+        self.db.add(models.Product(  # created before opening stock was tracked: unknown
+            id="prod-old", owner_id=1, name="Old", category=models.ProductCategory.snacks,
+            unit_price_centavos=1500, cost_centavos=1000, stock=7, created_at=made,
+        ))
+        self.db.add(models.Sale(
+            id="sale-1", owner_id=1, total_centavos=7500, remaining_centavos=0,
+            occurred_at=datetime(2026, 12, 2, 2, 0, tzinfo=timezone.utc),
+        ))
+        self.db.add(models.SaleLine(sale_id="sale-1", product_id="prod-1", item_name="Candy",
+                                    unit_price_centavos=1500, quantity=5))
+        self.db.add(models.SaleTender(sale_id="sale-1", method="cash", received_centavos=7500))
+        self.db.commit()
+
+    def tearDown(self):
+        self.db.close()
+        self.engine.dispose()
+
+    def test_20_pcs_at_10_pesos_sell_5_leaves_paninda_150_and_puhunan_200(self):
+        from routers.financial import build_journal_entries
+
+        entries = build_journal_entries(self.db, 1)
+        opening = [e for e in entries if e.id.startswith("openstock-")]
+        self.assertEqual([e.id for e in opening], ["openstock-prod-1"])  # unknown product posts nothing
+        self.assertEqual(opening[0].date, "2026-12-01")
+        self.assertEqual([(l.accountId, l.debit, l.credit) for l in opening[0].lines],
+                         [("inventory", 20000, 0), ("capital", 0, 20000)])
+
+        def net(account):
+            return sum(l.debit - l.credit for e in entries for l in e.lines if l.accountId == account)
+
+        self.assertEqual(net("inventory"), 15000)      # P200 in, P50 cost of the 5 sold -> P150
+        self.assertEqual(-net("capital"), 20000)       # Puhunan +P200
+        self.assertEqual(net("cash"), 7500)            # opening stock is not a cash movement
+
+
+class OpeningStockCapturedAtCreationTest(unittest.TestCase):
+    """create_product stores the starting quantity/cost once; later edits don't change them."""
+
+    def test_recorded_at_creation_and_unchanged_by_edit_or_restock(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        import models
+        from database import Base
+        from routers.financial import build_journal_entries
+        from routers.inventory import create_product, restock_product, update_product
+        from schemas import ProductCreate, ProductUpdate, RestockIn, StockBatchIn
+
+        engine = create_engine("sqlite://")
+        Base.metadata.create_all(engine)
+        db = sessionmaker(bind=engine)()
+        db.add(models.MayAri(id=1, full_name="Owner", email="o@example.com", password_hash="x"))
+        db.commit()
+        user = {"db_id": 1, "role": "owner"}
+        created = create_product(ProductCreate(
+            name="Candy", category="snacks", unitPriceCentavos=1500, costCentavos=1000,
+            batches=[StockBatchIn(quantity=12, noExpiry=True), StockBatchIn(quantity=8, noExpiry=True)],
+        ), db=db, current_user=user)
+        update_product(created.id, ProductUpdate(costCentavos=2000), db=db, current_user=user)
+        restock_product(created.id, RestockIn(quantity=5, stockDate="2026-12-06", expirationDate="noExpiry"),
+                        db=db, current_user=user)
+        product = db.get(models.Product, created.id)
+        self.assertEqual((product.opening_quantity, product.opening_cost_centavos), (20, 1000))
+        opening = [e for e in build_journal_entries(db, 1) if e.id == f"openstock-{created.id}"]
+        self.assertEqual([(l.accountId, l.debit, l.credit) for l in opening[0].lines],
+                         [("inventory", 20000, 0), ("capital", 0, 20000)])
+        db.close()
+        engine.dispose()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -83,6 +83,15 @@ export function AssetScreen() {
     if (validateDraft() !== null) setStep('review');
   }
 
+  const confirmedOwner = owner?.mode === 'confirmed';
+  /** Server write failed for a confirmed owner: change nothing locally, tell them why. */
+  function failServerWrite(action: 'saved' | 'deleted', failure: unknown) {
+    submitted.current = false;
+    setStep('details'); // the error is shown on the details form, not the review step
+    setErrors({ form: `The asset could not be ${action} on the server, so nothing was changed. `
+      + (failure instanceof Error ? failure.message : 'Check your connection and try again.') });
+  }
+
   async function save() {
     if (submitted.current) return;
     Keyboard.dismiss();
@@ -113,8 +122,11 @@ export function AssetScreen() {
         });
         // Use the real API id so future edits/deletes reference the right record.
         record.id = created.id;
-      } catch {
-        // Offline — asset will be saved locally with a temporary id.
+      } catch (failure) {
+        // Confirmed owners: the server is the ledger. Never keep an asset only on
+        // this device — it would never reach the journal and would vanish on re-login.
+        if (confirmedOwner) { failServerWrite('saved', failure); return; }
+        // Demo/preview only — asset will be saved locally with a temporary id.
       }
     } else if (asset && asset.id.startsWith('asset-')) {
       try {
@@ -125,8 +137,9 @@ export function AssetScreen() {
           usefulLifeYears: record.usefulLifeYears,
           recordedDate: record.recordedDate,
         });
-      } catch {
-        // Offline — keep the local edit.
+      } catch (failure) {
+        if (confirmedOwner) { failServerWrite('saved', failure); return; }
+        // Demo/preview only — keep the local edit.
       }
     }
 
@@ -154,8 +167,9 @@ export function AssetScreen() {
     if (asset.id.startsWith('asset-')) {
       try {
         await deleteAssetApi(asset.id);
-      } catch {
-        // Offline — allow local delete anyway.
+      } catch (failure) {
+        if (confirmedOwner) { failServerWrite('deleted', failure); return; }
+        // Demo/preview only — allow the local delete.
       }
     }
     if (dispatch({ type: 'deleteAsset', id: asset.id })) leave(t('inventory.asset.deleted', { name: asset.name }));

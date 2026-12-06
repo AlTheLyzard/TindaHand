@@ -209,6 +209,16 @@ export function ProductScreen() {
 
     // ── Add or Edit product ───────────────────────────────────────────────────
     const builtProduct = buildDraftProduct(product?.id ?? id, draft);
+    // Starting stock is recorded once, when the product is added; edits keep the original.
+    if (mode === 'add') {
+      builtProduct.openingQuantity = builtProduct.stock;
+      builtProduct.openingCostCentavos = builtProduct.costCentavos;
+      builtProduct.createdAt = new Date().toISOString();
+    } else if (mode === 'edit' && product) {
+      builtProduct.openingQuantity = product.openingQuantity;
+      builtProduct.openingCostCentavos = product.openingCostCentavos;
+      builtProduct.createdAt = product.createdAt;
+    }
     if (mode === 'add') {
       try {
         // Map the draft batches to the shape the backend expects.

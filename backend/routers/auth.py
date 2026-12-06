@@ -61,7 +61,7 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
 def login(body: LoginRequest, db: Session = Depends(get_db)):
     """
     May-Ari logs in with their display ID (TH-MA-XXXX) + 4-digit PIN.
-    Returns a JWT valid for 8 hours.
+    Returns a JWT valid for 8 hours. Wrong PINs are rate-limited (see check_pin_with_lockout).
     """
     try:
         numeric_id = int(body.owner_id.strip().upper().split("-")[-1])
@@ -73,8 +73,8 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
     if not owner or not owner.pin_hash:
         raise HTTPException(404, "May-Ari ID not found. Check your ID and try again.")
 
-    if not verify_pin(body.pin, owner.pin_hash):
-        raise HTTPException(401, "Incorrect PIN. Please try again.")
+    # Same lockout as Kahera login / PIN re-auth: 5 wrong PINs -> 15 min lock (429).
+    check_pin_with_lockout(owner, body.pin, db)
 
     if not owner.is_active:
         raise HTTPException(403, "Account is deactivated")
@@ -109,6 +109,35 @@ def reauth(body: ReauthRequest, db: Session = Depends(get_db)):
     return TokenResponse(access_token=token, full_name=owner.full_name)
 
 
+def check_pin_with_lockout(person, pin: str, db: Session) -> None:
+    """
+    Shared PIN gate for May-Ari login and PIN re-auth (Kahera login uses the same policy).
+    Raises 429 while locked, 401 on a wrong PIN (MAX_FAILED_ATTEMPTS in a row lock the
+    account for LOCKOUT_MINUTES), and resets the counter on success.
+    `person` is a MayAri or Kahera row (both have pin_hash / failed_attempts / locked_until).
+    """
+    now = datetime.now(timezone.utc)
+    locked_until = person.locked_until
+    if locked_until is not None and locked_until.tzinfo is None:
+        locked_until = locked_until.replace(tzinfo=timezone.utc)  # SQLite returns naive datetimes
+    if locked_until and locked_until > now:
+        raise HTTPException(429, f"Account locked. Try again after {locked_until.strftime('%H:%M')} UTC")
+
+    if not verify_pin(pin, person.pin_hash):
+        person.failed_attempts = (person.failed_attempts or 0) + 1
+        if person.failed_attempts >= MAX_FAILED_ATTEMPTS:
+            person.locked_until = now + timedelta(minutes=LOCKOUT_MINUTES)
+            person.failed_attempts = 0
+            db.commit()
+            raise HTTPException(429, f"Too many failed attempts. Locked for {LOCKOUT_MINUTES} minutes.")
+        db.commit()
+        raise HTTPException(401, f"Incorrect PIN. {MAX_FAILED_ATTEMPTS - person.failed_attempts} attempt(s) remaining.")
+
+    person.failed_attempts = 0
+    person.locked_until = None
+    db.commit()
+
+
 # ── 2c. QUICK UNLOCK: RE-AUTH WITH THE SIGNED-IN PERSON'S OWN PIN ────────────
 
 def _parse_numeric_id(value: str) -> int:
@@ -132,7 +161,6 @@ def reauth_pin(body: ReauthPinRequest, db: Session = Depends(get_db)):
     fallback for a forgotten PIN.
     """
     owner_numeric = _parse_numeric_id(body.owner_id)
-    now = datetime.now(timezone.utc)
 
     if body.role == "owner":
         person = db.query(MayAri).filter(MayAri.id == owner_numeric).first()
@@ -152,25 +180,7 @@ def reauth_pin(body: ReauthPinRequest, db: Session = Depends(get_db)):
         if not person.is_active:
             raise HTTPException(403, "This cashier account has been deactivated")
 
-    locked_until = person.locked_until
-    if locked_until is not None and locked_until.tzinfo is None:
-        locked_until = locked_until.replace(tzinfo=timezone.utc)
-    if locked_until and locked_until > now:
-        raise HTTPException(429, f"Account locked. Try again after {locked_until.strftime('%H:%M')} UTC")
-
-    if not verify_pin(body.pin, person.pin_hash):
-        person.failed_attempts = (person.failed_attempts or 0) + 1
-        if person.failed_attempts >= MAX_FAILED_ATTEMPTS:
-            person.locked_until = now + timedelta(minutes=LOCKOUT_MINUTES)
-            person.failed_attempts = 0
-            db.commit()
-            raise HTTPException(429, f"Too many failed attempts. Locked for {LOCKOUT_MINUTES} minutes.")
-        db.commit()
-        raise HTTPException(401, f"Incorrect PIN. {MAX_FAILED_ATTEMPTS - person.failed_attempts} attempt(s) remaining.")
-
-    person.failed_attempts = 0
-    person.locked_until = None
-    db.commit()
+    check_pin_with_lockout(person, body.pin, db)
 
     if body.role == "owner":
         token = create_access_token({"sub": str(person.id), "role": "owner"})
@@ -679,6 +689,9 @@ def reset_pin(body: ResetPinRequest, db: Session = Depends(get_db)):
         raise HTTPException(400, "Account not found or deactivated.")
 
     owner.pin_hash = hash_pin(body.pin)
+    # Proving ownership by email ends any PIN lockout.
+    owner.failed_attempts = 0
+    owner.locked_until = None
     record.used = True
     db.commit()
 

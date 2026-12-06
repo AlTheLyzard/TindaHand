@@ -107,5 +107,77 @@ class ReauthPinTest(unittest.TestCase):
         self.assertEqual(LOCKOUT_MINUTES, 15)
 
 
+class OwnerLoginLockoutTest(unittest.TestCase):
+    """POST /auth/login uses the same lockout as /auth/reauth-pin and Kahera login."""
+
+    def setUp(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        from database import Base
+
+        self.engine = create_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.Session = sessionmaker(bind=self.engine)
+        db = self.Session()
+        db.add(models.MayAri(id=1, full_name="Owner One", email="o@example.com", password_hash="x",
+                             pin_hash=auth.hash_pin("1111")))
+        db.commit()
+        db.close()
+
+    def tearDown(self):
+        self.engine.dispose()
+
+    def login(self, pin):
+        from routers.auth import login
+        from schemas import LoginRequest
+
+        db = self.Session()
+        try:
+            return login(LoginRequest(owner_id="TH-MA-0001", pin=pin), db=db)
+        finally:
+            db.close()
+
+    def test_five_wrong_pins_lock_and_correct_pin_is_refused_while_locked(self):
+        for _ in range(MAX_FAILED_ATTEMPTS - 1):
+            with self.assertRaises(HTTPException) as e:
+                self.login("0000")
+            self.assertEqual(e.exception.status_code, 401)
+        with self.assertRaises(HTTPException) as e:
+            self.login("0000")
+        self.assertEqual(e.exception.status_code, 429)
+        self.assertIn(str(LOCKOUT_MINUTES), e.exception.detail)
+        with self.assertRaises(HTTPException) as e:
+            self.login("1111")
+        self.assertEqual(e.exception.status_code, 429)
+
+    def test_success_resets_counter_and_lock_expires(self):
+        from datetime import datetime, timedelta, timezone
+
+        for _ in range(MAX_FAILED_ATTEMPTS - 1):
+            with self.assertRaises(HTTPException):
+                self.login("0000")
+        self.assertEqual(self.login("1111").full_name, "Owner One")  # counter reset
+        for _ in range(MAX_FAILED_ATTEMPTS):  # locks again after 5 fresh failures
+            with self.assertRaises(HTTPException):
+                self.login("0000")
+        db = self.Session()  # pretend the 15 minutes have passed
+        owner = db.get(models.MayAri, 1)
+        owner.locked_until = datetime.now(timezone.utc) - timedelta(minutes=1)
+        db.commit()
+        db.close()
+        self.assertEqual(self.login("1111").full_name, "Owner One")
+
+    def test_lockout_is_shared_with_pin_reauth(self):
+        for _ in range(MAX_FAILED_ATTEMPTS):
+            with self.assertRaises(HTTPException):
+                self.login("0000")
+        db = self.Session()
+        with self.assertRaises(HTTPException) as e:
+            reauth_pin(ReauthPinRequest(role="owner", owner_id="TH-MA-0001", pin="1111"), db=db)
+        db.close()
+        self.assertEqual(e.exception.status_code, 429)
+
+
 if __name__ == "__main__":
     unittest.main()

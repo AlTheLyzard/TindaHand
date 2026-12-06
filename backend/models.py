@@ -126,6 +126,11 @@ class Product(Base):
     expiration_date     = Column(String(10), nullable=True)   # YYYY-MM-DD or YYYY-MM
     photo_uri           = Column(Text, nullable=True)
     is_deleted          = Column(Boolean, default=False)
+    # Starting stock recorded once at creation (never changed by later edits/restocks):
+    # drives the "opening stock" journal entry Dr Paninda / Cr Puhunan.
+    # NULL = unknown (product created before this was tracked) -> no entry is posted.
+    opening_quantity       = Column(Integer, nullable=True)
+    opening_cost_centavos  = Column(BigInteger, nullable=True)
     created_at          = Column(DateTime(timezone=True), server_default=func.now())
     updated_at          = Column(DateTime(timezone=True), onupdate=func.now())
 
