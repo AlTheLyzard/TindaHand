@@ -60,7 +60,11 @@ export async function apiFetch<T = unknown>(
     let detail = `HTTP ${res.status}`;
     try {
       const body = await res.json();
-      if (body?.detail) detail = body.detail;
+      if (typeof body?.detail === 'string') detail = body.detail;
+      else if (Array.isArray(body?.detail)) {
+        // FastAPI validation errors: [{ loc: [...], msg }]
+        detail = body.detail.map((d: { loc?: unknown[]; msg?: string }) => `${(d.loc ?? []).slice(1).join('.')}: ${d.msg ?? 'invalid'}`).join('; ');
+      }
     } catch { /* ignore parse errors */ }
     // Fire the global 401 signal so the re-auth modal can intercept.
     // We still throw so the original caller knows the request failed.

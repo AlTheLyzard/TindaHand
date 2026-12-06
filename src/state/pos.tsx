@@ -50,6 +50,7 @@ function usePosState() {
   const {
     store: { products, pos },
     dispatch,
+    refetchProducts,
   } = useInventory();
   const { deviceSession } = useAuthFlow();
   const [selection, setSelection] = useState<ProductSelection>({});
@@ -82,14 +83,26 @@ function usePosState() {
     async completeOrder(): Promise<{
       success: boolean;
       change: ChangeBreakdown | null;
+      /** Which step failed and the server's message, when available. */
+      error?: string;
     }> {
+      const fail = (step: string, detail: string) => {
+        console.warn(`[POS] completeOrder failed at ${step}: ${detail}`);
+        completed.current.delete(orderId);
+        return { success: false, change: null, error: `${step}: ${detail}` };
+      };
+      if (!deviceSession) return fail("capability check", "no active session");
+      if (!hasCapability(deviceSession, "pos"))
+        return fail("capability check", "this account cannot use the POS");
       if (
-        !deviceSession ||
-        !hasCapability(deviceSession, "pos") ||
-        (paymentDraft.method === "partial" &&
-          !hasCapability(deviceSession, "receivables")) ||
-        completed.current.has(orderId)
+        paymentDraft.method === "partial" &&
+        !hasCapability(deviceSession, "receivables")
       )
+        return fail(
+          "capability check",
+          "this account is not allowed to record receivables (partial payment)",
+        );
+      if (completed.current.has(orderId))
         return { success: false, change: null };
 
       completed.current.add(orderId);
@@ -111,26 +124,29 @@ function usePosState() {
       //    History after logout/login, so a sale must never be kept only in
       //    session memory: it is either committed, queued on disk, or rejected.
       let change: ChangeBreakdown | null = null;
+      let serverCommitted = false;
       if (mode === "confirmed") {
         try {
           const result = await checkout(command);
           change = result.change;
+          serverCommitted = true;
           // The connection works — push anything queued earlier as well.
           void flushPendingSales(ownerId).catch(() => undefined);
         } catch (error) {
           if (error instanceof ApiError && error.status < 500) {
             // The server answered and refused the sale (stock conflict, invalid
             // payment, expired session…). Do not pretend it was saved.
-            completed.current.delete(orderId);
-            return { success: false, change: null };
+            return fail(
+              `POST /pos/checkout (HTTP ${error.status})`,
+              error.message,
+            );
           }
           // Network failure, timeout, or 5xx — the server may or may not have
           // committed. Queue for replay; checkout is idempotent on the sale id.
           try {
             await enqueuePendingSale(ownerId, command);
-          } catch {
-            completed.current.delete(orderId);
-            return { success: false, change: null };
+          } catch (queueError) {
+            return fail("queueing offline sale", String(queueError));
           }
         }
       } else if (mode === "offline-grace") {
@@ -138,14 +154,14 @@ function usePosState() {
         // confirmed login for this store instead of being lost on logout.
         try {
           await enqueuePendingSale(ownerId, command);
-        } catch {
-          completed.current.delete(orderId);
-          return { success: false, change: null };
+        } catch (queueError) {
+          return fail("queueing offline sale", String(queueError));
         }
       }
 
       // 2. Mirror into local inventory state so the UI stays consistent offline.
       let saved = false;
+      let dispatchError = "the local sale record was rejected";
       try {
         saved = dispatch({
           type: "completeSale",
@@ -157,13 +173,16 @@ function usePosState() {
             draft: paymentDraft,
           },
         });
-      } catch {
-        completed.current.delete(orderId);
-        return { success: false, change: null };
+      } catch (dispatchFailure) {
+        dispatchError = String(dispatchFailure);
       }
       if (!saved) {
-        completed.current.delete(orderId);
-        return { success: false, change: null };
+        if (!serverCommitted) return fail('local "completeSale" dispatch', dispatchError);
+        // The server already saved this sale. Keep the order id marked as
+        // completed (a retry would hit 409 "Sale id already in use"), pull
+        // fresh stock from the server, and report success.
+        console.warn(`[POS] local completeSale failed after server commit: ${dispatchError}`);
+        void Promise.resolve(refetchProducts()).catch(() => undefined);
       }
 
       feedbackConsumed.current = false;

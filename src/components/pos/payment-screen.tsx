@@ -188,7 +188,7 @@ export function PaymentScreen({ owner, basePath = '/owner-pos', allowPartialPaym
     try {
       const result = await completeOrder();
       if (!result.success) {
-        setFailure('The order could not be saved. Review the current stock and payment, then try again.');
+        setFailure(result.error ? `The order could not be saved — ${result.error}` : 'The order could not be saved. Review the current stock and payment, then try again.');
         committing.current = false;
         return;
       }
