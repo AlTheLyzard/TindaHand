@@ -70,6 +70,29 @@ def _run_migrations(engine):
         except Exception as e:
             logging.error(f"Migration restock.cost_centavos FAILED: {e}")
 
+        # 3. may_ari PIN lockout columns (PIN re-auth brute-force protection)
+        _add_column_if_missing(conn, dialect, "may_ari", "failed_attempts", "INTEGER DEFAULT 0")
+        _add_column_if_missing(conn, dialect, "may_ari", "locked_until",
+                               "TIMESTAMP" if dialect == "sqlite" else "TIMESTAMP WITH TIME ZONE")
+
+
+def _add_column_if_missing(conn, dialect, table, column, ddl):
+    """Idempotent ALTER TABLE ADD COLUMN for SQLite and PostgreSQL."""
+    try:
+        if dialect == "sqlite":
+            has_col = any(r[1] == column for r in conn.execute(sqlalchemy.text(f"PRAGMA table_info({table})")))
+        else:
+            has_col = conn.execute(sqlalchemy.text(
+                "SELECT column_name FROM information_schema.columns "
+                f"WHERE table_name = '{table}' AND column_name = '{column}'"
+            )).fetchone() is not None
+        if not has_col:
+            conn.execute(sqlalchemy.text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+            conn.commit()
+            logging.info(f"Migration: added {table}.{column} column.")
+    except Exception as e:
+        logging.error(f"Migration {table}.{column} FAILED: {e}")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

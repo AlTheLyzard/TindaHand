@@ -63,6 +63,9 @@ class MayAri(Base):
     store_name    = Column(String(100), nullable=True)
     avatar_id     = Column(String(20), nullable=True)
     is_active     = Column(Boolean, default=True)
+    # Brute-force protection for PIN re-auth (same policy as Kahera: 5 wrong PINs -> 15 min lock)
+    failed_attempts = Column(Integer, default=0)
+    locked_until    = Column(DateTime(timezone=True), nullable=True)
     created_at    = Column(DateTime(timezone=True), server_default=func.now())
     updated_at    = Column(DateTime(timezone=True), onupdate=func.now())
 

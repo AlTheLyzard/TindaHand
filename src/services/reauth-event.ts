@@ -1,22 +1,25 @@
 /**
- * Lightweight pub/sub bus for the 401-expired-token signal.
+ * Lightweight pub/sub bus for the "login token is the problem" signal.
  *
- * When apiFetch receives a 401 it fires `emit401()`.
- * The ReauthModal (mounted in the root layout) subscribes with `on401()`
- * and shows itself, blocking all interaction until the owner re-authenticates.
+ * When apiFetch receives a 401 that is about the token (expired/invalid, or no
+ * token at all) it fires `emit401(reason)`. Wrong-PIN style 401s do not.
+ * The ReauthModal (mounted in the root layout) subscribes with `on401()` and
+ * asks the signed-in person for their PIN.
  *
  * We deliberately avoid React state/context here so the emitter can be
  * imported by api.ts without creating a circular dependency.
  */
 
-type Listener = () => void;
+import type { Reauth401Reason } from '@/utils/auth-401';
+
+type Listener = (reason: Reauth401Reason) => void;
 
 const listeners: Set<Listener> = new Set();
 
-/** Fire when a 401 is received and the token appears expired. */
-export function emit401(): void {
+/** Fire when a 401 is received because the token is expired/invalid ('expired') or absent ('no-token'). */
+export function emit401(reason: Reauth401Reason = 'expired'): void {
   for (const fn of listeners) {
-    try { fn(); } catch { /* never let a listener crash apiFetch */ }
+    try { fn(reason); } catch { /* never let a listener crash apiFetch */ }
   }
 }
 

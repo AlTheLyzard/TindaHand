@@ -14,7 +14,7 @@ from auth import (
     build_offline_cache_payload,
 )
 from schemas import (
-    RegisterRequest, LoginRequest, ReauthRequest,
+    RegisterRequest, LoginRequest, ReauthRequest, ReauthPinRequest,
     KaheraLoginRequest, KaheraLoginByPinRequest, KaheraCreateRequest, KaheraStatusRequest,
     KaheraSelfUpdateRequest,
     TokenResponse, MeResponse, OkResponse, CashierOut,
@@ -107,6 +107,90 @@ def reauth(body: ReauthRequest, db: Session = Depends(get_db)):
 
     token = create_access_token({"sub": str(owner.id), "role": "owner"})
     return TokenResponse(access_token=token, full_name=owner.full_name)
+
+
+# ── 2c. QUICK UNLOCK: RE-AUTH WITH THE SIGNED-IN PERSON'S OWN PIN ────────────
+
+def _parse_numeric_id(value: str) -> int:
+    try:
+        return int(value.strip().upper().split("-")[-1])
+    except (ValueError, IndexError):
+        raise HTTPException(400, "Invalid ID format. Expected TH-MA-XXXX / TH-KH-XXXX.")
+
+
+@router.post("/reauth-pin")
+def reauth_pin(body: ReauthPinRequest, db: Session = Depends(get_db)):
+    """
+    GCash-style quick unlock. The app remembers who is signed in (role + IDs) and
+    asks only for that person's PIN; this returns a fresh JWT.
+
+    - role "owner":   verifies the May-Ari's PIN.
+    - role "cashier": verifies that Kahera's own PIN (never another Kahera's).
+
+    Same lockout as Kahera login: MAX_FAILED_ATTEMPTS wrong PINs lock the account
+    for LOCKOUT_MINUTES (HTTP 429). Email + password /auth/reauth remains the
+    fallback for a forgotten PIN.
+    """
+    owner_numeric = _parse_numeric_id(body.owner_id)
+    now = datetime.now(timezone.utc)
+
+    if body.role == "owner":
+        person = db.query(MayAri).filter(MayAri.id == owner_numeric).first()
+        if not person or not person.pin_hash:
+            raise HTTPException(404, "May-Ari ID not found.")
+        if not person.is_active:
+            raise HTTPException(403, "Account is deactivated")
+    else:
+        if not body.kahera_id:
+            raise HTTPException(400, "kahera_id is required for a Kahera unlock.")
+        person = db.query(Kahera).filter(
+            Kahera.id == _parse_numeric_id(body.kahera_id),
+            Kahera.owner_id == owner_numeric,
+        ).first()
+        if not person:
+            raise HTTPException(404, "Kahera ID not found for this store.")
+        if not person.is_active:
+            raise HTTPException(403, "This cashier account has been deactivated")
+
+    locked_until = person.locked_until
+    if locked_until is not None and locked_until.tzinfo is None:
+        locked_until = locked_until.replace(tzinfo=timezone.utc)
+    if locked_until and locked_until > now:
+        raise HTTPException(429, f"Account locked. Try again after {locked_until.strftime('%H:%M')} UTC")
+
+    if not verify_pin(body.pin, person.pin_hash):
+        person.failed_attempts = (person.failed_attempts or 0) + 1
+        if person.failed_attempts >= MAX_FAILED_ATTEMPTS:
+            person.locked_until = now + timedelta(minutes=LOCKOUT_MINUTES)
+            person.failed_attempts = 0
+            db.commit()
+            raise HTTPException(429, f"Too many failed attempts. Locked for {LOCKOUT_MINUTES} minutes.")
+        db.commit()
+        raise HTTPException(401, f"Incorrect PIN. {MAX_FAILED_ATTEMPTS - person.failed_attempts} attempt(s) remaining.")
+
+    person.failed_attempts = 0
+    person.locked_until = None
+    db.commit()
+
+    if body.role == "owner":
+        token = create_access_token({"sub": str(person.id), "role": "owner"})
+        return {
+            "access_token": token,
+            "token_type": "bearer",
+            "full_name": person.full_name,
+            "role": "owner",
+            "owner_id": f"TH-MA-{person.id:04d}",
+            "kahera_id": None,
+        }
+    token = create_access_token({"sub": str(person.id), "role": "cashier", "owner_id": person.owner_id})
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "full_name": person.full_name,
+        "role": "cashier",
+        "owner_id": f"TH-MA-{person.owner_id:04d}",
+        "kahera_id": f"TH-KH-{person.id:04d}",
+    }
 
 
 # ── 3. KAHERA LOGIN ──────────────────────────────────────────────────────────

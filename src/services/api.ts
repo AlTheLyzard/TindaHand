@@ -8,6 +8,7 @@
 
 import { getToken } from '@/services/token-storage';
 import { emit401 } from '@/services/reauth-event';
+import { reauthReasonFor } from '@/utils/auth-401';
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://tindahand-production.up.railway.app';
 
@@ -66,9 +67,12 @@ export async function apiFetch<T = unknown>(
         detail = body.detail.map((d: { loc?: unknown[]; msg?: string }) => `${(d.loc ?? []).slice(1).join('.')}: ${d.msg ?? 'invalid'}`).join('; ');
       }
     } catch { /* ignore parse errors */ }
-    // Fire the global 401 signal so the re-auth modal can intercept.
+    // Ask for a PIN unlock only when the 401 is about the login token itself
+    // (expired/invalid, or none stored). Other 401s — e.g. a wrong PIN typed in
+    // Settings — are ordinary errors the calling screen shows inline.
     // We still throw so the original caller knows the request failed.
-    if (res.status === 401) emit401();
+    const reason = reauthReasonFor(res.status, detail, !!token);
+    if (reason) emit401(reason);
     throw new ApiError(res.status, detail);
   }
 

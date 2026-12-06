@@ -19,6 +19,7 @@ import { getOwnerProfile, settingsService } from '@/services/settings';
 import { clearOfflineKaheraPinHash, clearOfflineOwnerPinHash, clearSessionLocked, getKaheraId, getOwnerId, getOwnerName, getRole, getSessionLocked, getToken, saveSessionLocked } from '@/services/token-storage';
 import type { AccountRole, DeviceSession, MockOwnerSession, OwnerIdentity, RegisteredOwner, RegistrationCompletion, RegistrationFormValues, RememberedIdentities } from '@/types/auth';
 import { defaultOperatorPermissions } from '@/utils/operator-access';
+import { BACKGROUND_LOCK_TIMEOUT_MS } from '@/constants/session-lock';
 
 const emptyDraft: RegistrationFormValues = {
   name: '', email: '', password: '', confirmPassword: '', pin: '', confirmPin: '',
@@ -293,16 +294,22 @@ export function AuthFlowProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void Promise.resolve().then(() => refreshSession());
     // Grace period before locking: short app switches (notification shade, quick-settings,
-    // system overlays) go inactive briefly. Only lock after 3 minutes in background
-    // so brief switches don't kick the user back to the PIN screen (matches banking apps).
+    // system overlays) go inactive briefly. Only lock after BACKGROUND_LOCK_TIMEOUT_MS in
+    // the background so brief switches don't kick the user to the PIN screen (matches banking apps).
+    // The timestamp check covers the OS freezing JS timers while the app is backgrounded.
     let lockTimer: ReturnType<typeof setTimeout> | null = null;
+    let backgroundedAt: number | null = null;
     const subscription = AppState.addEventListener('change', state => {
       if (state !== 'active') {
         // Skip the lock while a system overlay (photo picker, camera, etc.) is open.
         if (_lockSuppressed) return;
-        lockTimer = setTimeout(() => { lockTimer = null; void lock(); }, 180000);
+        if (backgroundedAt === null) backgroundedAt = Date.now();
+        if (lockTimer === null) lockTimer = setTimeout(() => { lockTimer = null; void lock(); }, BACKGROUND_LOCK_TIMEOUT_MS);
       } else {
         if (lockTimer !== null) { clearTimeout(lockTimer); lockTimer = null; }
+        const overdue = backgroundedAt !== null && Date.now() - backgroundedAt >= BACKGROUND_LOCK_TIMEOUT_MS;
+        backgroundedAt = null;
+        if (overdue) { void lock(); return; }
         void refreshSession();
       }
     });

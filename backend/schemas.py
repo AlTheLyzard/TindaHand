@@ -53,6 +53,13 @@ class ReauthRequest(BaseModel):
     email: EmailStr
     password: str
 
+class ReauthPinRequest(BaseModel):
+    """Quick unlock: the signed-in person re-proves who they are with their own PIN."""
+    role: Literal["owner", "cashier"]
+    owner_id: str                       # TH-MA-XXXX (the store)
+    kahera_id: Optional[str] = None     # TH-KH-XXXX — required when role == "cashier"
+    pin: str
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
