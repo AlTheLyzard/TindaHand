@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   getReceivables,
   getReceivablePayments,
+  updateReceivableDueDate,
   type CustomerDebt as ApiCustomerDebt,
   type DebtPayment as ApiDebtPayment,
 } from "@/services/receivables";
@@ -90,5 +91,22 @@ export function useApiReceivables(ownerId: string | undefined) {
 
   const refresh = useCallback(() => setRevision((v) => v + 1), []);
 
-  return { debts, payments, loading, error, refresh };
+  /** Save a new due date (or null to clear) and update the list right away so
+   *  overdue indicators change without waiting for a refetch. Throws on failure. */
+  const setDueDate = useCallback(
+    async (debtId: string, dueDate: string | null) => {
+      const updated = await updateReceivableDueDate(debtId, dueDate);
+      setDebts((previous) =>
+        previous.map((debt) =>
+          debt.id === String(updated.id)
+            ? { ...debt, dueDate: updated.dueDate ?? null }
+            : debt,
+        ),
+      );
+      setRevision((v) => v + 1); // reconcile with the server
+    },
+    [],
+  );
+
+  return { debts, payments, loading, error, refresh, setDueDate };
 }

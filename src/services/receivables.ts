@@ -128,6 +128,17 @@ export async function createReceivable(data: {
   });
 }
 
+/** Set (YYYY-MM-DD) or clear (null) a debt's due date. Returns the updated debt. */
+export async function updateReceivableDueDate(
+  debtId: string,
+  dueDate: string | null,
+): Promise<CustomerDebt> {
+  return apiFetch<CustomerDebt>(`/receivables/${encodeURIComponent(debtId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ dueDate }),
+  });
+}
+
 /** List AR payments. */
 export async function getReceivablePayments(): Promise<DebtPayment[]> {
   return apiFetch<DebtPayment[]>("/receivables/payments");

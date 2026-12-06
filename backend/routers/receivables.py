@@ -13,7 +13,7 @@ from database import get_db
 from auth import get_current_user, require_role
 from models import CustomerDebt, CustomerDebtLine, DebtPayment, Customer, Product, StockBatch
 from schemas import (
-    CustomerDebtOut, CustomerDebtCreate,
+    CustomerDebtOut, CustomerDebtCreate, CustomerDebtUpdate,
     ReceivablePaymentOut, ReceivablePaymentCreate,
     OkResponse,
 )
@@ -177,6 +177,32 @@ def create_debt(
                         )
                     _deduct_stock(product, line.quantity)
 
+    db.commit()
+    db.refresh(debt)
+    return _debt_to_out(debt, owner_id)
+
+
+@router.patch("/{debt_id}", response_model=CustomerDebtOut)
+def update_debt(
+    debt_id: str,
+    body: CustomerDebtUpdate,
+    db: Session = Depends(get_db),
+    current_user = Depends(require_role("owner", "cashier")),
+):
+    """Set or clear a debt's due date (works for POS-created and manual debts)."""
+    owner_id = _resolve_owner_id(current_user)
+    debt = db.query(CustomerDebt).filter(
+        CustomerDebt.id == debt_id,
+        CustomerDebt.owner_id == owner_id,
+    ).first()
+    if not debt:
+        raise HTTPException(404, "Debt not found")
+    if body.dueDate is not None:
+        try:
+            datetime.strptime(body.dueDate, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(422, "dueDate must be YYYY-MM-DD or null")
+    debt.due_date = body.dueDate
     db.commit()
     db.refresh(debt)
     return _debt_to_out(debt, owner_id)

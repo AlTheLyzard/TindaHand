@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/ui/content-state';
 import { MotionDisclosure } from '@/components/ui/motion-content';
 import { MotionPressable } from '@/components/ui/motion-pressable';
 import { AppIcon } from '@/components/ui/app-icon';
+import { DatePicker } from '@/components/ui/date-picker';
 import { useQuickAdd } from '@/state/quick-add';
 import { useApiReceivables } from '@/hooks/use-receivables';
 import { formatPesos } from '@/utils/dashboard';
@@ -29,7 +30,17 @@ export function ReceivableDetailsScreen() {
   const storeOwner = useStoreOwner();
   const root = useReceivablesRoot();
   const confirmedMode = storeOwner?.mode === 'confirmed';
-  const { debts: apiDebts, payments: apiPayments, loading: apiLoading, refresh } = useApiReceivables(confirmedMode ? storeOwner?.id : undefined);
+  const { debts: apiDebts, payments: apiPayments, loading: apiLoading, refresh, setDueDate } = useApiReceivables(confirmedMode ? storeOwner?.id : undefined);
+  const [duePickerDebtId, setDuePickerDebtId] = useState<string | null>(null);
+  const [dueSaving, setDueSaving] = useState(false);
+  const [dueError, setDueError] = useState('');
+  async function saveDueDate(targetDebtId: string, dueDate: string | null) {
+    if (dueSaving) return;
+    setDueSaving(true); setDueError('');
+    try { await setDueDate(targetDebtId, dueDate); setDuePickerDebtId(null); }
+    catch (failure) { setDueError(failure instanceof Error ? failure.message : 'Could not save the due date. Please try again.'); }
+    finally { setDueSaving(false); }
+  }
   useFocusEffect(useCallback(() => { if (confirmedMode) refresh(); }, [confirmedMode, refresh]));
   const receivableRecords = confirmedMode ? apiDebts : records;
   const receivablePayments = confirmedMode ? apiPayments : localPayments;
@@ -124,7 +135,19 @@ export function ReceivableDetailsScreen() {
                   <View className="flex-row flex-wrap justify-between gap-2 border-t border-outline pt-3"><Text className="type-label-nav text-text-secondary">Product Subtotal</Text><Text className="type-button-cta text-brand">{formatPesos(subtotal)}</Text></View>
                 </> : <View className="flex-row flex-wrap justify-between gap-2"><Text className="type-label-nav text-text-primary">Amount Borrowed</Text><Text className="type-button-cta text-brand">{formatPesos(row.originalCentavos)}</Text></View>}
                 <View className="flex-row flex-wrap justify-between gap-2"><Text className="type-label-nav text-text-primary">Borrowing Date</Text><Text className="type-micro-caption text-text-primary">{formatCalendarDate(rowDebt.occurredAt.slice(0, 10))}</Text></View>
-                <View className="flex-row flex-wrap justify-between gap-2"><Text className="type-label-nav text-text-primary">Due Date</Text><Text className="type-label-nav" style={{ color: row.status === 'overdue' ? colors.red : colors.blue }}>{rowDebt.dueDate ? formatCalendarDate(rowDebt.dueDate) : 'No due date'}</Text></View>
+                <View className="flex-row flex-wrap items-center justify-between gap-2"><Text className="type-label-nav text-text-primary">Due Date</Text>
+                  <View className="flex-row items-center gap-3">
+                    <Text className="type-label-nav" style={{ color: row.status === 'overdue' ? colors.red : colors.blue }}>{rowDebt.dueDate ? formatCalendarDate(rowDebt.dueDate) : 'No due date'}</Text>
+                    {confirmedMode && !paidDetails && <MotionPressable accessibilityRole="button" accessibilityLabel={rowDebt.dueDate ? 'Edit due date' : 'Set due date'} onPress={() => { setDueError(''); setDuePickerDebtId(rowDebt.id); }} className="min-h-11 justify-center px-2">
+                      <Text className="type-label-nav text-action">{rowDebt.dueDate ? 'Edit' : 'Set'}</Text>
+                    </MotionPressable>}
+                  </View>
+                </View>
+                {duePickerDebtId === rowDebt.id && <View className="gap-3 rounded-card border border-outline p-3">
+                  <DatePicker value={rowDebt.dueDate ?? ''} confirmLabel="Save Due Date" onChange={date => { void saveDueDate(rowDebt.id, date); }} onClose={() => setDuePickerDebtId(null)} />
+                  {!!rowDebt.dueDate && <Button variant="secondary" loading={dueSaving} onPress={() => { void saveDueDate(rowDebt.id, null); }}>Clear Due Date</Button>}
+                  {!!dueError && <Text accessibilityLiveRegion="polite" className="type-micro-caption text-error-base" style={{ color: tokens.color.errorBase }}>{dueError}</Text>}
+                </View>}
                 {!!rowDebt.details && <Text className="border-t border-outline pt-3 type-micro-caption text-text-secondary">{rowDebt.details}</Text>}
               </View>;
             })}

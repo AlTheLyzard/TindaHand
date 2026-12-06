@@ -243,5 +243,75 @@ class RestockAfterSellOutTest(unittest.TestCase):
         engine.dispose()
 
 
+class DebtDueDateUpdateTest(unittest.TestCase):
+    """PATCH /receivables/{id} sets/clears dueDate, scoped to the owner's store."""
+
+    def setUp(self):
+        from datetime import datetime, timezone
+
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        import models
+        from database import Base
+
+        self.models = models
+        self.engine = create_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.Session = sessionmaker(bind=self.engine)
+        db = self.Session()
+        db.add(models.MayAri(id=1, full_name="Owner", email="o@example.com", password_hash="x"))
+        db.add(models.MayAri(id=2, full_name="Other", email="p@example.com", password_hash="x"))
+        db.add(models.CustomerDebt(  # POS partial-payment debt: sale_id set, no due date
+            id="debt-pos", owner_id=1, sale_id="pos-1", name="Ana", original_amount_centavos=5000,
+            amount_centavos=5000, borrowing=models.BorrowingKind.product, due_date=None,
+            payment_status="unpaid", occurred_at=datetime(2026, 12, 5, tzinfo=timezone.utc),
+        ))
+        db.commit()
+        db.close()
+
+    def tearDown(self):
+        self.engine.dispose()
+
+    def _patch(self, due, owner_db_id=1, role="owner"):
+        from routers.receivables import update_debt
+        from schemas import CustomerDebtUpdate
+
+        db = self.Session()
+        user = {"db_id": owner_db_id, "role": role, "owner_db_id": None}
+        try:
+            return update_debt("debt-pos", CustomerDebtUpdate(dueDate=due), db=db, current_user=user)
+        finally:
+            db.close()
+
+    def test_set_persists_then_clear(self):
+        out = self._patch("2026-12-20")
+        self.assertEqual(out.dueDate, "2026-12-20")
+        db = self.Session()  # fresh session = what a later fetch / re-login sees
+        self.assertEqual(db.get(self.models.CustomerDebt, "debt-pos").due_date, "2026-12-20")
+        db.close()
+        self.assertIsNone(self._patch(None).dueDate)
+
+    def test_invalid_date_and_other_store_rejected(self):
+        from fastapi import HTTPException
+
+        with self.assertRaises(HTTPException) as bad:
+            self._patch("12/20/2026")
+        self.assertEqual(bad.exception.status_code, 422)
+        with self.assertRaises(HTTPException) as other:
+            self._patch("2026-12-20", owner_db_id=2)
+        self.assertEqual(other.exception.status_code, 404)
+
+    def test_kahera_token_resolves_to_its_owner(self):
+        from routers.receivables import update_debt
+        from schemas import CustomerDebtUpdate
+
+        db = self.Session()
+        out = update_debt("debt-pos", CustomerDebtUpdate(dueDate="2026-12-21"), db=db,
+                          current_user={"db_id": 99, "role": "cashier", "owner_db_id": 1})
+        self.assertEqual(out.dueDate, "2026-12-21")
+        db.close()
+
+
 if __name__ == "__main__":
     unittest.main()

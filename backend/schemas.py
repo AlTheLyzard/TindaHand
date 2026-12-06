@@ -290,6 +290,11 @@ class CustomerDebtCreate(BaseModel):
     details: Optional[str] = None
     occurredAt: str
 
+class CustomerDebtUpdate(BaseModel):
+    """Body for PATCH /receivables/{debt_id}. dueDate is required: a YYYY-MM-DD
+    date sets it, an explicit null clears it."""
+    dueDate: Optional[str]
+
 class ReceivablePaymentOut(BaseModel):
     id: str
     ownerId: str
