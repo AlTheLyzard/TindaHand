@@ -1,7 +1,7 @@
-import type { ImageSourcePropType } from 'react-native';
+import type { ImageSource } from 'expo-image';
 import type { AvatarId } from '@/types/profile';
 
-export const profileAvatars: Record<AvatarId, { source: ImageSourcePropType; label: string }> = {
+export const profileAvatars: Record<AvatarId, { source: number | ImageSource; label: string }> = {
   'avatar-01': { source: require('@/assets/images/profile/avatar-01.png'), label: 'Man with short hair, blue shirt' },
   'avatar-02': { source: require('@/assets/images/profile/avatar-02.png'), label: 'Woman with side-parted hair, navy shirt' },
   'avatar-03': { source: require('@/assets/images/profile/avatar-03.png'), label: 'Man with glasses, light blue shirt' },

@@ -1,5 +1,4 @@
 import { IconButton } from '@/components/ui/button';
-import { MotionRegion } from '@/components/ui/motion-content';
 import { useToastOverlay } from '@/components/ui/toast-overlay';
 import { useTranslation } from '@/i18n/use-translation';
 import { useFocusEffect } from 'expo-router';
@@ -17,7 +16,7 @@ export function RegistrationToast({ expiresAt, onDismiss, title, message }: { ex
   const toastMessage = message ?? t('auth.toast.message');
   useFocusEffect(useCallback(() => {
     if (expiresAt === null) return;
-    registerToast(toastId, <MotionRegion pointerEvents="auto" accessibilityRole="alert" accessibilityLiveRegion="polite"
+    registerToast(toastId, <View pointerEvents="auto" accessibilityRole="alert" accessibilityLiveRegion="polite"
       className="min-h-[52px] w-full flex-row items-center gap-2 rounded-[10px] border border-success-base bg-success-tint px-3 py-2"
       >
       <SuccessMark small />
@@ -26,7 +25,7 @@ export function RegistrationToast({ expiresAt, onDismiss, title, message }: { ex
         <Text className=" type-helper leading-[15px] text-success-base">{toastMessage}</Text>
       </View>
       <IconButton style={{ flexShrink: 0 }} accessibilityLabel={t('auth.toast.dismiss')} onPress={onDismiss} icon={({ color }) => <PosIcon name="close" color={color} size={20} />} />
-    </MotionRegion>);
+    </View>);
     return () => unregisterToast(toastId);
   }, [expiresAt, onDismiss, registerToast, t, toastId, toastMessage, toastTitle, unregisterToast]));
   useEffect(() => {

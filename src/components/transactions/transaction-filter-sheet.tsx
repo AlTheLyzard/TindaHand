@@ -4,6 +4,7 @@ import { DropdownField, type DropdownOption } from '@/components/ui/dropdown-fie
 import { InventoryPopover } from '@/components/inventory/inventory-popover';
 import { MotionPressable } from '@/components/ui/motion-pressable';
 import { MotionModal } from '@/components/ui/motion-modal';
+import { MotionRegion, MotionText } from '@/components/ui/motion-content';
 import { ResizableSheet } from '@/components/ui/resizable-sheet';
 import { PosIcon } from '@/components/pos/pos-icon';
 import tokens from '@/constants/design-tokens.json';
@@ -95,8 +96,8 @@ function DatePresetChip({ label, selected, onPress }: { label: string; selected:
   return <MotionPressable accessibilityRole="radio" accessibilityState={{ checked: selected }} aria-checked={selected} onPress={onPress}
     style={{ minHeight: tokens.size.touchTarget, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, borderRadius: tokens.radius.pill,
       backgroundColor: selected ? tokens.color.royalBlue : '#EDF4FC', boxShadow: tokens.shadow.chip }}>
-    <Text numberOfLines={1} style={{ fontFamily: tokens.typography.weights.semibold, fontSize: tokens.typography.microFinancialRate.fontSize,
-      lineHeight: tokens.typography.microFinancialRate.lineHeight, color: selected ? tokens.color.textInverse : tokens.color.black }}>{label}</Text>
+    <MotionText numberOfLines={1} style={{ fontFamily: tokens.typography.weights.semibold, fontSize: tokens.typography.microFinancialRate.fontSize,
+      lineHeight: tokens.typography.microFinancialRate.lineHeight, color: selected ? tokens.color.textInverse : tokens.color.black }}>{label}</MotionText>
   </MotionPressable>;
 }
 
@@ -175,8 +176,8 @@ function TransactionDateRangeModal({ value, initialPreset, onApply, onReset, onC
 
           <DateCalendar selection={draft} mode="range" month={month} onMonth={setMonth} onSelect={onSelectDate}
             showFooter={false} />
-          {!complete && (draft.from || draft.to) && <Text accessibilityRole="alert" style={{ fontFamily: tokens.typography.weights.regular,
-            fontSize: tokens.typography.microCaption.fontSize, color: tokens.color.errorBase }}>Select both a start and end date.</Text>}
+          {!complete && (draft.from || draft.to) && <MotionRegion><Text accessibilityRole="alert" style={{ fontFamily: tokens.typography.weights.regular,
+            fontSize: tokens.typography.microCaption.fontSize, color: tokens.color.errorBase }}>Select both a start and end date.</Text></MotionRegion>}
           <View style={{ gap: 12 }}>
             <Button disabled={!complete && (!!draft.from || !!draft.to)} onPress={() => { if (complete || (!draft.from && !draft.to)) onApply(draft); }}>Apply</Button>
             <Button variant="outlined" onPress={onReset}>Reset</Button>
@@ -254,7 +255,7 @@ export function TransactionFilterSheet({ applied, appliedCategory, appliedSort, 
             lineHeight: tokens.typography.h2Section.lineHeight, color: tokens.color.textPrimary,
           }} onClose={dismiss}
             footer={<View style={{ gap: 8, paddingVertical: 12, paddingBottom: insets.bottom + 12 }}>
-              {!!error && <Text accessibilityRole="alert" style={{ fontFamily: tokens.typography.weights.regular, fontSize: tokens.typography.microCaption.fontSize, color: tokens.color.errorBase }}>{error}</Text>}
+              {!!error && <MotionRegion><Text accessibilityRole="alert" style={{ fontFamily: tokens.typography.weights.regular, fontSize: tokens.typography.microCaption.fontSize, color: tokens.color.errorBase }}>{error}</Text></MotionRegion>}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ flex: 1 }}><Button compact variant="text" onPress={() => {
                   Keyboard.dismiss(); setSortOpen(false); setTypeOpen(false); setKaheraOpen(false);
@@ -300,8 +301,8 @@ export function TransactionFilterSheet({ applied, appliedCategory, appliedSort, 
                       onPress={() => setDraft(previous => ({ ...previous, paymentMethod: method.value }))}
                       style={{ flex: 1, minWidth: 0, minHeight: tokens.size.touchTarget, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2,
                         borderRadius: tokens.radius.control, backgroundColor: selected ? tokens.color.royalBlue : 'transparent' }}>
-                      <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: tokens.typography.weights.regular, fontSize: tokens.typography.microFinancialRate.fontSize,
-                        color: selected ? tokens.color.textInverse : tokens.color.textPrimary }}>{method.label}</Text>
+                      <MotionText numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: tokens.typography.weights.regular, fontSize: tokens.typography.microFinancialRate.fontSize,
+                        color: selected ? tokens.color.textInverse : tokens.color.textPrimary }}>{method.label}</MotionText>
                     </MotionPressable>;
                   })}
                 </View>

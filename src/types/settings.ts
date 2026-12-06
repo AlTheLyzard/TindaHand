@@ -42,6 +42,7 @@ export interface SettingsService {
   updateOperatorProfile(operatorId: string, values: OperatorProfileValues, stillAuthorized?: () => boolean): Promise<SettingsResult<Cashier>>;
   operatorPermissions(operatorId: string): readonly OperatorPermission[];
   setOperatorPermission(owner: OwnerIdentity, operatorId: string, group: import('@/utils/operator-access').PermissionGroup, allowed: boolean, stillAuthorized?: () => boolean): Promise<SettingsResult<readonly OperatorPermission[]>>;
+  setOperatorPermissions(owner: OwnerIdentity, operatorId: string, permissions: readonly OperatorPermission[], stillAuthorized?: () => boolean): Promise<SettingsResult<readonly OperatorPermission[]>>;
   synchronize(owner: OwnerIdentity): Promise<SettingsResult>;
   clearCache(owner: OwnerIdentity): Promise<SettingsResult>;
 }

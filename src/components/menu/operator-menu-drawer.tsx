@@ -12,6 +12,7 @@ import { MenuRow } from '@/components/menu/menu-row';
 import { MenuIcon } from '@/components/menu/menu-icon';
 import { ProfileAvatar } from '@/components/profile/profile-avatar';
 import { ConfirmationContent } from '@/components/ui/confirmation-content';
+import { FocusRise } from '@/components/ui/focus-rise';
 import { operatorMenuTools } from '@/data/menu';
 import { useMenuDescriptions } from '@/hooks/use-menu-descriptions';
 import { useMenuDrawerTransition } from '@/hooks/use-menu-drawer-transition';
@@ -106,10 +107,11 @@ export function OperatorMenuDrawer({ visible, onClose, onPresentationChange, onN
           importantForAccessibility={confirmLogout ? 'no-hide-descendants' : 'auto'} aria-hidden={confirmLogout}>
           <ScrollView contentContainerStyle={{ paddingTop: 40, paddingHorizontal: 20,
             paddingBottom: insets.bottom + tokens.spacing.four }}>
-            <View className="mb-6 flex-row items-center gap-3">
+            <FocusRise active={visible} index={0} className="mb-6 flex-row items-center gap-3">
               <Text accessibilityRole="header" className="min-w-0 flex-1 type-h2-section leading-9 text-brand">More Tools</Text>
               <IconButton ref={closeButton} accessibilityLabel="Close More Tools" onPress={close} className="min-h-12 min-w-12 items-center justify-center" icon={() => <MenuIcon name="close" />} />
-            </View>
+            </FocusRise>
+            <FocusRise active={visible} index={1}>
             <Pressable accessibilityRole={canProfile ? 'button' : undefined}
               accessibilityLabel={`Profile: ${name}, ${session?.operatorId ?? ''}, Kahera`}
               accessibilityHint={canProfile ? 'Opens Profile' : undefined} disabled={!canProfile}
@@ -124,6 +126,8 @@ export function OperatorMenuDrawer({ visible, onClose, onPresentationChange, onN
                 </View>
               </View>
             </Pressable>
+            </FocusRise>
+            <FocusRise active={visible} index={2}>
             <View>
               {tools.map(tool => {
                 const optionIndex = operatorMenuTools.findIndex(option => option.id === tool.id);
@@ -144,6 +148,7 @@ export function OperatorMenuDrawer({ visible, onClose, onPresentationChange, onN
                 {({ color }) => <><MenuIcon name="logout" /><Text className="min-w-0 flex-1 type-body-primary leading-6" style={{ color }}>Log Out</Text></>}
               </ButtonSurface>
             </View>
+            </FocusRise>
           </ScrollView>
         </SafeAreaView>
       </Animated.View>

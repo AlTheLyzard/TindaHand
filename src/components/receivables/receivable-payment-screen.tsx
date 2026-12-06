@@ -20,6 +20,7 @@ import { formatCalendarDate } from '@/utils/date';
 import type { ReceivablePayment } from '@/types/receivables';
 import tokens from '@/constants/design-tokens.json';
 import { AnimatedPesoValue, debtDescription, useReceivablesRoot } from './receivables-ui';
+import { MotionRegion } from '@/components/ui/motion-content';
 import { useStoreOwner } from '@/hooks/use-store-owner';
 
 type PaymentSuccess = Pick<ReceivablePayment, 'id' | 'amountCentavos'> & { remainingCentavos: number };
@@ -162,7 +163,7 @@ export function ReceivablePaymentScreen() {
           <AnimatedPesoValue centavos={remaining} prefix="Balance: " className="type-large-metric" style={{ color: previewColor, lineHeight: 45, height: 45 }} />
           <Text className="type-micro-financial-rate text-text-secondary">{formatPesos(outstanding)} − {formatPesos(entered)} = {formatPesos(remaining)}</Text>
         </View>
-        {!!failure && <Text accessibilityRole="alert" className="type-micro-caption text-error-base">{failure}</Text>}
+        {!!failure && <MotionRegion><Text accessibilityRole="alert" className="type-micro-caption text-error-base">{failure}</Text></MotionRegion>}
       </View>}
   </InventoryFrame>;
 }

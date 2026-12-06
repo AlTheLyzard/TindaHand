@@ -1,6 +1,7 @@
 import { useState, type ReactNode, type Ref } from 'react';
 import { Keyboard, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewInstance, type ViewStyle } from 'react-native';
 import { MotionPressable } from '@/components/ui/motion-pressable';
+import { MotionRegion, MotionText } from '@/components/ui/motion-content';
 import { FieldLabel } from '@/components/ui/field-label';
 import { PosIcon } from '@/components/pos/pos-icon';
 import tokens from '@/constants/design-tokens.json';
@@ -32,7 +33,7 @@ export function DropdownField<Value extends string>({
         onHoverOut={() => setHoveredValue(current => current === option.value ? null : current)}
         onPress={() => { onChange(option.value); setExpanded(false); }}
         style={[styles.option, active ? styles.optionSelected : hoveredValue === option.value && styles.optionHovered]}>
-        <Text numberOfLines={1} style={[styles.optionLabel, active && styles.optionLabelSelected]}>{option.label}</Text>
+        <MotionText numberOfLines={1} style={[styles.optionLabel, active && styles.optionLabelSelected]}>{option.label}</MotionText>
         {active && <View accessible accessibilityLabel="Selected"><PosIcon name="check" size={16} color={tokens.color.royalBlue} /></View>}
       </MotionPressable>;
     })}
@@ -51,7 +52,7 @@ export function DropdownField<Value extends string>({
       : expanded && !disabled && <View testID={menuTestID} style={styles.menu}>
         <ScrollView accessibilityRole="menu" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{optionList}</ScrollView>
       </View>}
-    {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
+    {!!error && <MotionRegion><Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text></MotionRegion>}
   </View>;
 }
 

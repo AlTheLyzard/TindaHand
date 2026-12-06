@@ -5,6 +5,7 @@ import { FieldLabel } from './field-label';
 import { Button, IconButton } from './button';
 import { MotionPressable } from './motion-pressable';
 import tokens from '@/constants/design-tokens.json';
+import { MotionRegion, MotionSurface } from '@/components/ui/motion-content';
 
 /** Lookup UI is shared; callers keep Customer and Creditor records/IDs distinct. */
 export function PartyNameField<T extends { id: string; name: string }>({ kind, label, value, selectedId, records, onChange, onMatch, onSelect, error, errorBackground, inputRef, onNext, onFieldBlur, floatingSuggestions = false, placeholder, selectAdornment, selectAccessibilityLabel }: {
@@ -29,7 +30,7 @@ export function PartyNameField<T extends { id: string; name: string }>({ kind, l
   return <KeyboardField style={{ zIndex: floatingSuggestions && show ? 10 : 0 }}>
     <FieldLabel label={label} required style={{ marginBottom: 4 }} />
     <View style={{ position: 'relative', zIndex: floatingSuggestions && show ? 10 : 0 }}>
-      <View style={{ minHeight: fieldHeight, flexDirection: 'row', alignItems: 'center', borderWidth: 1,
+      <MotionSurface style={{ minHeight: fieldHeight, flexDirection: 'row', alignItems: 'center', borderWidth: 1,
         borderColor: error ? tokens.color.errorBase : focused ? tokens.color.brightBlue : tokens.color.borderOutline,
         borderRadius: tokens.radius.control, backgroundColor: error ? errorBackground ?? tokens.color.surfaceCard : tokens.color.surfaceCard, paddingHorizontal: tokens.spacing.three }}>
         <KeyboardInput ref={inputRef} value={value} onChangeText={text => { keepOpen(); setActive(-1); onChange(text); }}
@@ -49,7 +50,7 @@ export function PartyNameField<T extends { id: string; name: string }>({ kind, l
         {selectAdornment ? <IconButton accessibilityLabel={selectAccessibilityLabel ?? `Select an existing ${kind}`} onPress={() => { setFocused(false); onSelect(); }}
           style={{ minHeight: fieldHeight, minWidth: tokens.size.touchTarget, borderLeftWidth: 1, borderColor: tokens.color.borderOutline, borderRadius: 0 }} icon={() => selectAdornment} /> :
           <Button variant="text" fullWidth={false} compact accessibilityLabel={`Select an existing ${kind}`} style={{ minHeight: fieldHeight, paddingVertical: tokens.spacing.one }} onPress={select}>Select</Button>}
-      </View>
+      </MotionSurface>
       {show && <View testID={`${kind}-matches`} accessibilityLabel={`Matching ${kind}s`} style={[{
         borderWidth: 1, borderColor: tokens.color.borderOutline, borderRadius: tokens.radius.control, backgroundColor: tokens.color.navigationSurface,
       }, floatingSuggestions && { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 4, zIndex: 20, overflow: 'hidden' }]}>
@@ -66,7 +67,7 @@ export function PartyNameField<T extends { id: string; name: string }>({ kind, l
         </MotionPressable>)}
       </View>}
     </View>
-    {!!error && <Text accessibilityRole="alert" className="mt-2 type-helper text-error-base">{error}</Text>}
+    {!!error && <MotionRegion><Text accessibilityRole="alert" className="mt-2 type-helper text-error-base">{error}</Text></MotionRegion>}
     {!!value.trim() && !selectedId && <Text className="mt-2 type-helper text-text-secondary">Choose a match or keep this name for a new {kind} on save.</Text>}
   </KeyboardField>;
 }

@@ -1,6 +1,6 @@
 import tokens from '@/constants/design-tokens.json';
 import { useState, type ReactNode } from 'react';
-import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, Text, View, useWindowDimensions, type StyleProp, type TextStyle } from 'react-native';
 import { useTranslation } from '@/i18n/use-translation';
 import { t } from '@/i18n';
 import { DropdownField } from '@/components/ui/dropdown-field';
@@ -8,8 +8,16 @@ import { formatPesos } from '@/utils/dashboard';
 import { formatCalendarDate } from '@/utils/date';
 import { accountExplanation, reportTitles } from '@/utils/financial';
 import type { FinancialReport } from '@/types/financial';
+import { AnimatedPesoValue } from '@/components/receivables/receivables-ui';
 
 const formatFinancialAmount = (centavos: number) => `${centavos < 0 ? '−' : ''}${formatPesos(Math.abs(centavos))}`;
+
+function AnimatedFinancialAmount({ amount, className, style }: { amount: number; className: string; style?: StyleProp<TextStyle> }) {
+  const { fontScale } = useWindowDimensions();
+  return <AnimatedPesoValue centavos={Math.abs(amount)} prefix={amount < 0 ? '−' : ''} accessibilityLabel={formatFinancialAmount(amount)}
+    animateOnMount={false} selectable multiline className={className}
+    style={[{ lineHeight: tokens.typography.largeMetric.lineHeight * fontScale }, style]} />;
+}
 
 export function ReportSummary({ label, amount, children, tone = 'green' }: { label: string; amount: number; children?: ReactNode; tone?: 'green' | 'blue' | 'red' }) {
   const labelColor = tone === 'red' ? tokens.color.errorBase : tone === 'blue' ? tokens.color.royalBlue : tokens.color.successBase;
@@ -17,7 +25,7 @@ export function ReportSummary({ label, amount, children, tone = 'green' }: { lab
   const background = tone === 'red' ? tokens.color.errorTint : tone === 'blue' ? tokens.color.softBlue : tokens.color.successTint;
   return <View className="gap-3 rounded-control p-4" style={{ backgroundColor: background, borderWidth: 1, borderColor: labelColor }}>
     <Text className="type-label-nav" style={{ color: labelColor }}>{label}</Text>
-    <Text selectable className="type-large-metric leading-10" style={{ color: amountColor, fontVariant: ['tabular-nums'] }}>{formatFinancialAmount(amount)}</Text>
+    <AnimatedFinancialAmount amount={amount} className="type-large-metric leading-10" style={{ color: amountColor, fontVariant: ['tabular-nums'] }} />
     {children && <Text className="type-micro-caption leading-[17px]" style={{ color: labelColor }}>{children}</Text>}
   </View>;
 }
@@ -162,7 +170,7 @@ function IncomeContent({ report }: { report: FinancialReport }) {
       <StatementRow label={t('financial.cogs')} amount={-income.cost} color={tokens.color.errorBase} />
       <View className="mt-2 gap-3 rounded-control border border-action bg-accent-soft p-4">
         <Text className="type-button-cta text-brand">{t('financial.gross')}</Text>
-        <Text selectable className="type-large-metric leading-10 text-brand">{formatFinancialAmount(income.grossProfit)}</Text>
+        <AnimatedFinancialAmount amount={income.grossProfit} className="type-large-metric leading-10 text-brand" />
       </View>
     </View>
     <View className="gap-1">

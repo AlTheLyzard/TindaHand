@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { PosIcon } from '@/components/pos/pos-icon';
+import { MotionPressable as Pressable } from '@/components/ui/motion-pressable';
 import tokens from '@/constants/design-tokens.json';
 import type { AccountRole } from '@/types/auth';
 
@@ -76,8 +77,8 @@ function NavigationItem({ icon, label, index, selectedIndex, selection, menuOpen
     accessibilityState={icon === 'menu' ? { selected: index === selectedIndex, expanded: menuOpen } : { selected: index === selectedIndex }}
     aria-selected={index === selectedIndex} onLayout={onLayout} onPress={onPress}
     className="focus:outline focus:outline-2 focus:outline-action" style={styles.slot}>
-    {({ pressed }) => <View pointerEvents="none" accessible={false} accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants" aria-hidden style={[styles.contents, { opacity: pressed ? 0.65 : 1 }]}>
+    <View pointerEvents="none" accessible={false} accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants" aria-hidden style={styles.contents}>
       {!largeText && <View testID={`navigation-icon-${icon}`} style={styles.icon}>
         <Animated.View style={[styles.iconLayer, inactiveIcon]}><PosIcon name={icon} color={tokens.color.textSecondary} size={tokens.size.navigationIcon} /></Animated.View>
         <Animated.View style={[styles.iconLayer, activeIcon]}><PosIcon name={icon} color={tokens.color.accentBase} size={tokens.size.navigationIcon} active /></Animated.View>
@@ -85,7 +86,7 @@ function NavigationItem({ icon, label, index, selectedIndex, selection, menuOpen
       <Animated.Text testID={`navigation-label-${icon}`} numberOfLines={largeText ? 2 : 1}
         adjustsFontSizeToFit={largeText} minimumFontScale={0.5}
         style={[styles.label, largeText && styles.largeLabel, { color: selectedIndex === index ? tokens.color.accentBase : tokens.color.textSecondary }]}>{label}</Animated.Text>
-    </View>}
+    </View>
   </Pressable>;
 }
 

@@ -2,6 +2,8 @@ import { RegistrationToast } from "@/components/auth/registration-toast";
 import { PosDialog } from "@/components/pos/pos-dialog";
 import { SettingsCard } from "@/components/settings/settings-ui";
 import { Button } from "@/components/ui/button";
+import { FocusRise } from "@/components/ui/focus-rise";
+import { MotionContent } from "@/components/ui/motion-content";
 import { useOwnerProfile } from "@/hooks/use-owner-profile";
 import { authenticationService } from "@/services/authentication";
 import { clearToken } from "@/services/token-storage";
@@ -52,6 +54,7 @@ export function ProfileScreen() {
     <ProfileFrame
       title="Profile"
       subtitle="Your account and store information"
+      focusRiseHeader
       busy={busy}
       footer={!loading && !error && profile ? <>
         {!!failure && <ProfileError message={failure} />}
@@ -67,11 +70,12 @@ export function ProfileScreen() {
           onDismiss={dismissFeedback}
         />
       )}
-      {loading || error || !profile ? (
-        <ProfileUnavailable loading={loading} error={error} retry={reload} />
-      ) : (
-        <>
-          <SettingsCard>
+      <MotionContent changeKey={loading ? 'loading' : error ? 'error' : profile ? 'ready' : 'empty'}>
+        {loading || error || !profile ? (
+          <ProfileUnavailable loading={loading} error={error} retry={reload} />
+        ) : (
+          <>
+          <FocusRise index={1}><SettingsCard>
             <View className="flex-row flex-wrap items-center gap-3">
               <ProfileAvatar avatarId={profile.avatarId} size={60} />
               <View className="min-w-[120px] flex-1">
@@ -93,11 +97,12 @@ export function ProfileScreen() {
             >
               Edit Profile
             </Button>
-          </SettingsCard>
-          <ProfileSection>Store</ProfileSection>
-          <ProfileReadOnlyValue>{profile.storeName || "Not set"}</ProfileReadOnlyValue>
-          <ProfileSection>Registered Email Address</ProfileSection>
-          <ProfileReadOnlyValue>{profile.email}</ProfileReadOnlyValue>
+          </SettingsCard></FocusRise>
+          <FocusRise index={2}><View>
+            <ProfileSection>Store</ProfileSection>
+            <ProfileReadOnlyValue>{profile.storeName || "Not set"}</ProfileReadOnlyValue>
+            <ProfileSection>Registered Email Address</ProfileSection>
+            <ProfileReadOnlyValue>{profile.email}</ProfileReadOnlyValue>
           {profile.pendingEmail && (
             <View className="mt-3 gap-3">
               <ProfileNotice
@@ -114,6 +119,7 @@ export function ProfileScreen() {
               </Button>
             </View>
           )}
+          </View></FocusRise>
           <PosDialog
             visible={logout}
             title="Log Out"
@@ -149,8 +155,9 @@ export function ProfileScreen() {
                 });
             }}
           />
-        </>
-      )}
+          </>
+        )}
+      </MotionContent>
     </ProfileFrame>
   );
 }

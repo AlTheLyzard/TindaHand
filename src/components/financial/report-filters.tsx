@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, IconButton } from '@/components/ui/button';
 import { MotionPressable } from '@/components/ui/motion-pressable';
 import { MotionModal } from '@/components/ui/motion-modal';
+import { MotionRegion } from '@/components/ui/motion-content';
 import { PosChip } from '@/components/pos/pos-chip';
 import { PosIcon } from '@/components/pos/pos-icon';
 import { ReportCalendar } from './report-calendar';
@@ -139,12 +140,12 @@ export function ReportFilters({ draft, applied, single, busy, onDraft, onApply, 
                     </View>;
                   })}
                 </View>
-                {error && <View className="flex-row items-start gap-2 rounded-control border border-error-base bg-error-tint p-3">
+                {error && <MotionRegion className="flex-row items-start gap-2 rounded-control border border-error-base bg-error-tint p-3">
                   <PosIcon name="alert" size={18} color={tokens.color.errorBase} />
                   <Text accessibilityRole="alert" className="flex-1 type-micro-caption text-error-base">{error}</Text>
-                </View>}
+                </MotionRegion>}
               </KeyboardField>
-              <ReportCalendar selection={draft} single={single} month={month} onMonth={setMonth} onSelect={select} compact />
+              <ReportCalendar key={visible ? 'open' : 'closed'} selection={draft} single={single} month={month} onMonth={setMonth} onSelect={select} compact />
               <View className="gap-2 pt-1">
                 <Button disabled={!!error || busy} onPress={() => { Keyboard.dismiss(); onApply(); close(); }}>{t('financial.apply')}</Button>
                 <Button variant="secondary" disabled={busy} onPress={() => { onReset(); close(); }}>{t('financial.reset')}</Button>

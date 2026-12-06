@@ -8,6 +8,7 @@ import { getFormFieldMaskState } from '@/utils/form-field-mask-state';
 import { useTranslation } from '@/i18n/use-translation';
 import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Platform, StyleSheet, Text, View, useWindowDimensions, type TextInputProps, type TextInputInstance } from 'react-native';
+import { MotionRegion, MotionSurface } from '@/components/ui/motion-content';
 
 type FormFieldProps = TextInputProps & {
   label: string;
@@ -50,7 +51,7 @@ export function FormField({ label, error, help, password, passwordIndicators = f
     <KeyboardField scrollAfter={keyboardScrollAfter}>
       {leadingContent}
       <FieldLabel label={label} required={required} style={{ marginBottom: 4 }} />
-      <View style={[styles.field, props.multiline && styles.multilineField,
+      <MotionSurface style={[styles.field, props.multiline && styles.multilineField,
         { height: props.multiline ? undefined : tokens.size.touchTarget, minHeight: props.multiline ? tokens.size.touchTarget : undefined,
           alignItems: props.multiline ? 'stretch' : 'center', borderColor: error ? tokens.color.errorBase : focused ? tokens.color.brightBlue : tokens.color.borderOutline }]}>
         {prefix && <Text accessible={false} className="pl-3 type-label-nav text-text-secondary">{prefix}</Text>}
@@ -116,16 +117,16 @@ export function FormField({ label, error, help, password, passwordIndicators = f
         {pin && !pinVisibilityToggle && pinLengthIndicator && (
           <Text accessible={false} className="pr-5 type-label-nav text-text-secondary">{t('fields.pinLength')}</Text>
         )}
-      </View>
+      </MotionSurface>
       {help && !error && (
-        <Text className="mt-2 type-helper text-text-secondary" style={{ lineHeight: tokens.typography.helper.lineHeight * fontScale }}>
+        <MotionRegion><Text className="mt-2 type-helper text-text-secondary" style={{ lineHeight: tokens.typography.helper.lineHeight * fontScale }}>
           {help}
-        </Text>
+        </Text></MotionRegion>
       )}
       {error && (
-        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="mt-2 type-helper text-error-base" style={{ lineHeight: tokens.typography.helper.lineHeight * fontScale }}>
+        <MotionRegion><Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="mt-2 type-helper text-error-base" style={{ lineHeight: tokens.typography.helper.lineHeight * fontScale }}>
           {error}
-        </Text>
+        </Text></MotionRegion>
       )}
     </KeyboardField>
   );

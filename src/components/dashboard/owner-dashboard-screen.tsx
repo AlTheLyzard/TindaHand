@@ -19,6 +19,7 @@ import { QuickAddModal } from '@/components/dashboard/quick-add-modal';
 import { Button } from '@/components/ui/button';
 import { useContentPreview } from '@/components/ui/content-state';
 import tokens from '@/constants/design-tokens.json';
+import { motion } from '@/constants/motion';
 import { emptyDashboardDemo } from '@/data/content-preview';
 import { getLocaleFormats, type NavigationLabelKey } from '@/i18n';
 import type { CashMovement, DashboardSummary } from '@/services/dashboard';
@@ -183,19 +184,19 @@ export function OwnerDashboardScreen({ owner, onLogout }: { owner: OwnerIdentity
         {onLogout && owner.mode !== 'confirmed' && <View className="mb-4"><Button variant="secondary" onPress={onLogout}>{t('auth.mock.logout')}</Button></View>}
         <MotionContent changeKey={preview.mode} className="gap-card-gap" style={{ marginTop: tokens.spacing.four }}>
           {preview.control}
-          <FocusRise index={0} testID="dashboard-card-cash">
+          <FocusRise index={0} stagger={motion.focusRiseStagger} testID="dashboard-card-cash">
             <CashCard summary={summary} loading={isLoading} onCashAction={() => { preview.reset(); dismissCashToast(); setCashOpen(true); }} />
           </FocusRise>
-          <FocusRise index={1} testID="dashboard-card-sales">
+          <FocusRise index={1} stagger={motion.focusRiseStagger} testID="dashboard-card-sales">
             <SalesCard summary={summary} period={period} onPeriod={setPeriod} loading={isLoading} />
           </FocusRise>
-          <FocusRise index={2} testID="dashboard-card-stock">
+          <FocusRise index={2} stagger={motion.focusRiseStagger} testID="dashboard-card-stock">
             <StockCard summary={{ ...summary, outOfStock: stock.out, lowStock: stock.low + stock.critical }} loading={isLoading} empty={preview.empty || !products.length} onInventory={() => { preview.reset(); router.navigate('/owner-inventory'); }} onSelect={status => router.navigate({ pathname: '/owner-inventory', params: { status } })} />
           </FocusRise>
-          <FocusRise index={3} testID="dashboard-card-best-sellers">
+          <FocusRise index={3} stagger={motion.focusRiseStagger} testID="dashboard-card-best-sellers">
             <BestSellersCard summary={summary} loading={isLoading} onBrowse={() => { preview.reset(); router.navigate('/owner-pos'); }} />
           </FocusRise>
-          <FocusRise index={4} testID="dashboard-card-activity">
+          <FocusRise index={4} stagger={motion.focusRiseStagger} testID="dashboard-card-activity">
             <RecentActivityCard
               activity={
                 apiActivity && owner.mode === 'confirmed'

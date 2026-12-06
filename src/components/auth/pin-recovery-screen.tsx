@@ -10,6 +10,7 @@ import { AuthHeader } from './auth-header';
 import { RegistrationToast } from './registration-toast';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
+import { MotionRegion } from '@/components/ui/motion-content';
 import { authenticationService } from '@/services/authentication';
 import { useAuthFlow } from '@/state/auth-flow';
 import { validateEmail } from '@/utils/registration';
@@ -33,7 +34,7 @@ function RecoveryHeading({ title, children }: { title: string; children?: ReactN
   </View>;
 }
 function Notice({ children }: { children: string }) {
-  return <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="mt-3 type-micro-caption leading-[18px] text-error-base">{children}</Text>;
+  return <MotionRegion><Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="mt-3 type-micro-caption leading-[18px] text-error-base">{children}</Text></MotionRegion>;
 }
 export function ForgotPinScreen() {
   const [email, setEmail] = useState('');

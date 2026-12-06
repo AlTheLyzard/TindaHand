@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { DropdownField, type DropdownOption } from '@/components/ui/dropdown-field';
 import { MotionPressable } from '@/components/ui/motion-pressable';
+import { MotionText } from '@/components/ui/motion-content';
 import { MotionModal } from '@/components/ui/motion-modal';
 import { ResizableSheet } from '@/components/ui/resizable-sheet';
 import { InventoryPopover } from '@/components/inventory/inventory-popover';
@@ -135,9 +136,9 @@ export function PosFilterSheet({ visible, filters, onChange, onClose, onApply }:
                     onPress={() => update({ availability: selected ? 'all' : option.value })}
                     style={{ flex: 1, minWidth: 0, minHeight: tokens.size.touchTarget, alignItems: 'center', justifyContent: 'center',
                       paddingHorizontal: 2, borderRadius: tokens.radius.control, backgroundColor: selected ? tokens.color.royalBlue : 'transparent' }}>
-                    <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: tokens.typography.weights.regular,
+                    <MotionText numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: tokens.typography.weights.regular,
                       fontSize: tokens.typography.microFinancialRate.fontSize,
-                      color: selected ? tokens.color.textInverse : tokens.color.textPrimary }}>{option.label}</Text>
+                      color: selected ? tokens.color.textInverse : tokens.color.textPrimary }}>{option.label}</MotionText>
                   </MotionPressable>;
                 })}
               </View>

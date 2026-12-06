@@ -8,6 +8,7 @@ import { AuthBackground } from './auth-background';
 
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
+import { MotionRegion } from '@/components/ui/motion-content';
 import { registerOwner } from '@/services/registration';
 import { useAuthFlow } from '@/state/auth-flow';
 import type { RegistrationErrors, RegistrationField, RegistrationService } from '@/types/auth';
@@ -189,7 +190,7 @@ export function RegistrationScreen({ onCancel, onContinue, service = registerOwn
             </View>
 
             <View className="mt-4 gap-3">
-              {requestError ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className=" type-micro-caption leading-[18px] text-error-base">{requestError}</Text> : null}
+              {requestError ? <MotionRegion><Text accessibilityRole="alert" accessibilityLiveRegion="polite" className=" type-micro-caption leading-[18px] text-error-base">{requestError}</Text></MotionRegion> : null}
               <Button disabled={disabled} loading={busy} onPress={() => { void submit(); }}>
                 {t('auth.registration.submit')}
               </Button>

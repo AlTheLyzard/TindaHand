@@ -1,12 +1,13 @@
 import tokens from '@/constants/design-tokens.json';
 import { warningStockStatusColor } from '@/constants/stock-status-colors';
 import { SearchBar } from '@/components/ui/search-bar';
-import { MotionContent, MotionRegion } from '@/components/ui/motion-content';
+import { MotionContent } from '@/components/ui/motion-content';
 import { usePushOnce } from '@/hooks/use-push-once';
 import { MotionPressable as Pressable } from '@/components/ui/motion-pressable';
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Image, Keyboard, View, type ScrollViewInstance } from 'react-native';
+import { Keyboard, View, type ScrollViewInstance } from 'react-native';
+import { Image } from 'expo-image';
 import { Button } from '@/components/ui/button';
 import { PosIcon } from '@/components/pos/pos-icon';
 import { InvCard, InvModal, InvText } from './inventory-ui';
@@ -22,6 +23,8 @@ import { InventoryFilterControl } from './inventory-filter-control';
 import { InventoryFilterSheet } from './inventory-filter-sheet';
 import { InventoryContentSkeleton } from './inventory-content-skeleton';
 import { PaginationControls } from '@/components/ui/pagination-controls';
+import { motion } from '@/constants/motion';
+import { useMotionReduced } from '@/state/motion';
 
 const statuses = { good: 'In Stock', low: 'Low Stock', out: 'Out of Stock' } as const;
 const productPageSize = 5;
@@ -45,6 +48,7 @@ export function ProductInventoryContent({
   canRestock?: boolean;
   animate?: boolean;
 }) {
+  const reduced = useMotionReduced();
   const push = usePushOnce();
   const { store: liveStore, refetchProducts } = useInventory();
   // Re-sync with the backend whenever this screen comes into focus.
@@ -100,8 +104,8 @@ export function ProductInventoryContent({
     onFocus={() => setSearchState(state => ({ ...state, focused: true }))}
     onBlur={() => setSearchState(state => ({ ...state, focused: false }))} onSubmitEditing={Keyboard.dismiss}
     onClear={() => setSearchState(state => ({ ...state, query: '' }))}
-    results={suggestions.length > 0 ? <MotionRegion>{suggestions.map(product => <Pressable key={product.id} accessibilityRole="button"
-      onPress={() => { setSearchState(state => ({ ...state, query: product.name, focused: false })); Keyboard.dismiss(); }} className="min-h-12 justify-center px-3"><InvText>{product.name}</InvText></Pressable>)}</MotionRegion> : undefined} />;
+    results={suggestions.length > 0 ? suggestions.map(product => <Pressable key={product.id} accessibilityRole="button"
+      onPress={() => { setSearchState(state => ({ ...state, query: product.name, focused: false })); Keyboard.dismiss(); }} className="min-h-12 justify-center px-3"><InvText>{product.name}</InvText></Pressable>) : undefined} />;
   const emptyList = () => <EmptyState icon={searching ? 'search' : 'inventory'}
     title={!store.products.length ? 'No products yet' : searching ? 'No products match your search' : 'No products in these filters'}
     description={!store.products.length ? canAdd ? 'Add your first product to start tracking stock.' : 'Ask the store owner to add products to inventory.' : 'Try another name or reset search and filters.'}
@@ -135,7 +139,7 @@ export function ProductInventoryContent({
       const status = stockCategory(productStock(product)), expiry = productExpiry(product, today);
       return <InvCard key={product.id}>
         <Pressable accessibilityRole="button" accessibilityLabel={'View ' + product.name} onPress={() => productRoute(product.id, 'details')} className="flex-row items-center gap-3">
-          <View className="h-20 w-20 overflow-hidden rounded-control bg-ice-container">{product.photoUri && <Image source={{ uri: product.photoUri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />}</View>
+          <View className="h-20 w-20 overflow-hidden rounded-control bg-ice-container">{product.photoUri && <Image source={{ uri: product.photoUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" cachePolicy="disk" transition={reduced ? 0 : motion.state} />}</View>
           <View className="min-w-0 flex-1 gap-1"><InvText bold size={16} color={tokens.color.textPrimary}>{product.name}</InvText><InvText size={14}>{categoryLabels[product.category]}</InvText><View className="flex-row flex-wrap items-center gap-x-1"><InvText bold size={16} color={tokens.color.darkNavy}>{formatPesos(product.unitPriceCentavos)}</InvText><InvText size={14} color={tokens.color.textSecondary}>|</InvText><InvText size={14} color={inventoryStatusAppearance(status).color}>{statuses[status]}</InvText></View></View>
           <View className="min-w-[56px] items-center justify-center"><InvText size={14} color={tokens.color.textPrimary}>{productStock(product)} PCS</InvText></View>
         </Pressable>
@@ -154,7 +158,7 @@ export function ProductInventoryContent({
       {restockProducts.map(product => {
         const status = stockCategory(productStock(product));
         return <Pressable key={product.id} accessibilityRole="button" accessibilityLabel={'Restock ' + product.name} onPress={() => { Keyboard.dismiss(); setRestockOpen(false); productRoute(product.id, 'restock'); }} className="min-h-20 flex-row items-center gap-3 rounded-control border border-outline bg-white p-3">
-          <View className="h-14 w-14 overflow-hidden rounded-control bg-ice-container">{product.photoUri && <Image source={{ uri: product.photoUri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />}</View>
+          <View className="h-14 w-14 overflow-hidden rounded-control bg-ice-container">{product.photoUri && <Image source={{ uri: product.photoUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" cachePolicy="disk" transition={reduced ? 0 : motion.state} />}</View>
           <View className="min-w-0 flex-1 gap-1"><View className="min-h-6 flex-row items-center gap-2"><View className="min-w-0 flex-1"><InvText bold color={tokens.color.textPrimary}>{product.name}</InvText></View><PosIcon name="chevronRight" size={18} color={tokens.color.royalBlue} /></View><InvText size={10}>{categoryLabels[product.category]}</InvText><View className="flex-row items-center gap-2"><View className="min-w-0 flex-1"><InvText size={10}>{productStock(product)} PCS available</InvText></View><View className="min-w-[88px] items-end"><InvText bold size={10} color={inventoryStatusAppearance(status).color}>{statuses[status]}</InvText></View></View></View>
         </Pressable>;
       })}

@@ -7,6 +7,8 @@ import { FinancialFrame, financialRoot } from './financial-frame';
 import { PosIcon } from '@/components/pos/pos-icon';
 import { MenuIcon } from '@/components/menu/menu-icon';
 import { MotionPressable } from '@/components/ui/motion-pressable';
+import { MotionContent } from '@/components/ui/motion-content';
+import { FocusRise } from '@/components/ui/focus-rise';
 import { EmptyState, Skeleton, SkeletonBar } from '@/components/ui/content-state';
 import { useTranslation } from '@/i18n/use-translation';
 import { financialRepository } from '@/services/financial';
@@ -32,8 +34,8 @@ export function FinancialLandingScreen() {
     return () => { active = false; };
   }, [owner, revision]);
   return <FinancialFrame title={t('financial.title')} landing onRefresh={() => setRevision(value => value + 1)}>
-    <Text className="-mt-4 mb-10 type-micro-caption leading-[18px] text-text-secondary">{t('financial.subtitle')}</Text>
-    <View className="gap-4">{cards.map(card => <MotionPressable key={card.kind} accessibilityRole="button" accessibilityLabel={reportTitles[card.kind]}
+    <FocusRise index={1}><Text className="-mt-4 mb-10 type-micro-caption leading-[18px] text-text-secondary">{t('financial.subtitle')}</Text></FocusRise>
+    <FocusRise index={2}><View className="gap-4">{cards.map(card => <MotionPressable key={card.kind} accessibilityRole="button" accessibilityLabel={reportTitles[card.kind]}
       onPress={() => router.navigate(`${financialRoot}/${card.kind}`)} fadeOnPress={false}
       onPressIn={() => setPressedCard(card.kind)} onPressOut={() => setPressedCard(null)}
       className="min-h-[94px] flex-row items-center gap-4 rounded-card border border-outline bg-white px-4 py-4 active:bg-ice-container">
@@ -42,13 +44,15 @@ export function FinancialLandingScreen() {
       </View>
       <View className="min-w-0 flex-1 gap-1"><Text className=" type-button-cta leading-[21px] text-brand">{reportTitles[card.kind]}</Text><Text className=" type-helper leading-[15px] text-text-secondary">{t(card.description)}</Text></View>
       <MenuIcon name="chevronRight" size={18} />
-    </MotionPressable>)}</View>
-    <View className="mt-6">
+    </MotionPressable>)}</View></FocusRise>
+    <FocusRise index={3}><View className="mt-6">
+      <MotionContent changeKey={failed ? 'error' : status ? 'ready' : 'loading'}>
       {failed ? <EmptyState title={t('financial.loadFailed')} description={t('financial.mock')} action={t('financial.refresh')} onAction={() => setRevision(value => value + 1)} /> : status ? <View className="gap-2 rounded-control border border-accent bg-accent-soft p-4">
         <View className="flex-row items-center gap-2"><PosIcon name="checkCircle" size={20} color={tokens.color.royalBlue} /><Text className=" type-label-nav text-action">{t('financial.updated')}</Text></View>
         <Text className=" type-helper text-brand">{t('financial.lastUpdated', { date: reportTimestamp(status.updatedAt) })}</Text>
       </View> : <Skeleton><SkeletonBar height={70} /></Skeleton>}
-    </View>
-    <Text className="mb-14 mt-3 type-helper text-text-secondary">{t('financial.mock')}</Text>
+      </MotionContent>
+    </View></FocusRise>
+    <FocusRise index={4}><Text className="mb-14 mt-3 type-helper text-text-secondary">{t('financial.mock')}</Text></FocusRise>
   </FinancialFrame>;
 }

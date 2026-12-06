@@ -13,6 +13,7 @@ import { MenuIcon } from '@/components/menu/menu-icon';
 import { OwnerProfileAvatar as ProfileAvatar } from '@/components/profile/profile-ui';
 import { useProfileSnapshot } from '@/hooks/use-owner-profile';
 import { ConfirmationContent } from '@/components/ui/confirmation-content';
+import { FocusRise } from '@/components/ui/focus-rise';
 import { ownerMenuTools } from '@/data/menu';
 import { useMenuDescriptions } from '@/hooks/use-menu-descriptions';
 import { useMenuDrawerTransition } from '@/hooks/use-menu-drawer-transition';
@@ -97,10 +98,11 @@ export function OwnerMenuDrawer({ owner, visible, onClose, onPresentationChange,
         >
         <ScrollView contentContainerStyle={{ paddingTop: 40, paddingHorizontal: 20,
           paddingBottom: insets.bottom + tokens.spacing.four }}>
-          <View className="mb-6 flex-row items-center gap-3">
+          <FocusRise active={visible} index={0} className="mb-6 flex-row items-center gap-3">
             <Text accessibilityRole="header" className="min-w-0 flex-1 type-h2-section leading-9 text-brand">More Tools</Text>
             <IconButton ref={closeButton} accessibilityLabel="Close More Tools" onPress={close} className="min-h-12 min-w-12 items-center justify-center" icon={() => <MenuIcon name="close" />} />
-          </View>
+          </FocusRise>
+          <FocusRise active={visible} index={1}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Profile: ${owner.name}, ${owner.id}, May-Ari`}
             accessibilityHint="Opens Profile" onPress={() => open('profile')}
             className="mb-6 flex-row items-start gap-3 rounded-card bg-canvas p-4">
@@ -113,6 +115,8 @@ export function OwnerMenuDrawer({ owner, visible, onClose, onPresentationChange,
               </View>
             </View>
           </Pressable>
+          </FocusRise>
+          <FocusRise active={visible} index={2}>
           <View>
             {ownerMenuTools.map((tool, index) => <View key={tool.id}>
               {tool.id === 'settings' && <View className="mb-1 mt-1 border-t border-outline" />}
@@ -124,6 +128,7 @@ export function OwnerMenuDrawer({ owner, visible, onClose, onPresentationChange,
               {({ color }) => <><MenuIcon name="logout" /><Text className="min-w-0 flex-1 type-body-primary leading-6" style={{ color }}>Log Out</Text></>}
             </ButtonSurface>
           </View>
+          </FocusRise>
         </ScrollView>
       </SafeAreaView>
       </Animated.View>

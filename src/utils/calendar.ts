@@ -2,6 +2,9 @@ import { validCalendarDate } from './date';
 
 export type CalendarSelection = { from: string; to: string };
 
+/** Shared default bounds for calendars without a screen-specific date policy. */
+export const DEFAULT_CALENDAR_RANGE = { minDate: '0001-01-01', maxDate: '9999-12-31' } as const;
+
 // UTC is used only as a Gregorian arithmetic container. Date-only strings are
 // never converted to local instants, so DST/timezone changes cannot shift a day.
 export function calendarDays(month: string) {
@@ -16,7 +19,7 @@ export function calendarDays(month: string) {
   });
 }
 
-export function moveCalendarMonth(month: string, step: number, minDate = '0001-01-01', maxDate = '9999-12-31') {
+export function moveCalendarMonth(month: string, step: number, minDate: string = DEFAULT_CALENDAR_RANGE.minDate, maxDate: string = DEFAULT_CALENDAR_RANGE.maxDate) {
   const date = new Date(`${month}-01T12:00:00Z`);
   date.setUTCMonth(date.getUTCMonth() + step);
   if (Number.isNaN(date.getTime())) return month;

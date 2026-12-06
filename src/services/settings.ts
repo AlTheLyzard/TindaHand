@@ -264,6 +264,25 @@ export function createMockSettingsService(options: Options = {}) {
         return { ok: true, value: next };
       }, stillAuthorized);
     },
+    setOperatorPermissions(owner, operatorId, requested, stillAuthorized) {
+      // TODO(backend): Replace this atomic mock write with the authorized bulk permission endpoint.
+      // - Method/Action: PATCH / Update operator permissions
+      // - Expected Input/Payload: { operatorId, permissions }; actor/store derive from session
+      // - Expected Response: Canonical capability list constrained to the fixed allowlist
+      // - UI State to Wire: Refresh permissions and capability gates after confirmed updates
+      return operation(owner, 'permission', () => {
+        const operator = records.find(item => item.id === operatorId && item.ownerId === owner.id);
+        if (!operator || operator.status !== 'active') return failed('Only active Operators in this store can have permissions changed.');
+        const assignable: readonly OperatorPermission[] = ['pos', 'inventory-edit', 'restock', 'assets-read', 'receivables', 'transactions', 'profile', 'settings'];
+        if (!Array.isArray(requested) || requested.some(permission => !assignable.includes(permission))) return failed('This permission cannot be assigned.');
+        const unique = new Set(requested);
+        const next = Object.freeze(assignable.filter(permission => unique.has(permission)));
+        permissions.set(operatorId, next);
+        revisions.set(operatorId, (revisions.get(operatorId) ?? 0) + 1);
+        emit();
+        return { ok: true, value: next };
+      }, stillAuthorized);
+    },
     async synchronize(owner) {
       // TODO(backend): Replace simulated synchronization with the approved authenticated sync protocol.
       // - Method/Action: POST / Synchronize pending records

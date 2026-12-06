@@ -2,21 +2,23 @@ import tokens from '@/constants/design-tokens.json';
 import { Button } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
 import { useEffect, useRef, useState, type Ref } from 'react';
-import { Text, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { Text, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type TextStyle } from 'react-native';
 import { cssInterop } from 'nativewind';
-import Animated, { ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { MotionPressable as Pressable } from '@/components/ui/motion-pressable';
-import { MotionLayout, MotionSurface, MotionText } from '@/components/ui/motion-content';
+import { MotionSurface, MotionText } from '@/components/ui/motion-content';
 import type { Customer } from '@/types/pos';
 import { PartyNameField } from '@/components/ui/party-name-field';
 import { useInventory } from '@/state/inventory';
 import { payableColors } from '@/components/payables/payables-ui';
 import { EmptyState as ContentState } from '@/components/ui/content-state';
 import type { ReceivableStatus } from '@/types/receivables';
-import { formatPesos } from '@/utils/dashboard';
 import { motion } from '@/constants/motion';
 import { useMotionReduced } from '@/state/motion';
 import { useAuthFlow } from '@/state/auth-flow';
+import { formatAnimatedValue } from '@/components/ui/animated-value-format';
+
+export { CountBadge as ReceivableCountBadge } from '@/components/ui/count-badge';
 
 export const receivableColors = { ...payableColors, orange: tokens.color.warningText, red: tokens.color.errorBase, redSurface: tokens.color.errorTint, overdueGroup: tokens.color.errorSoft };
 export const ownerReceivablesRoot = '/owner-menu/receivables-payables' as const;
@@ -38,46 +40,47 @@ export const receivableStatusStyles = {
 const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
 cssInterop(AnimatedTextInput, { className: 'style' });
 
-function animatedValue(value: number, format: 'peso' | 'percent' | 'integer') {
-  'worklet';
-  if (format === 'integer') return String(Math.max(0, Math.round(value)));
-  if (format === 'percent') {
-    const hundredths = Math.max(0, Math.round(value));
-    return `${hundredths === 0 || hundredths === 10000 ? hundredths / 100 : (hundredths / 100).toFixed(2)}%`;
-  }
-  const centavos = Math.max(0, Math.round(value));
-  const whole = Math.floor(centavos / 100).toString();
-  let grouped = '';
-  for (let index = 0; index < whole.length; index += 1) {
-    if (index > 0 && (whole.length - index) % 3 === 0) grouped += ',';
-    grouped += whole[index];
-  }
-  return `₱${grouped}.${String(centavos % 100).padStart(2, '0')}`;
-}
-
 /** One number renderer keeps changing financial values on the UI thread. */
-export function AnimatedNumber({ value, format = 'peso', prefix = '', className, style, fitContent = false, accessibilityLabel }: {
-  value: number; format?: 'peso' | 'percent' | 'integer'; prefix?: string; className: string; style?: StyleProp<TextStyle>; fitContent?: boolean; accessibilityLabel?: string;
+export function AnimatedNumber({ value, format = 'peso', prefix = '', className, style, fitContent = false, accessibilityLabel, animateOnMount = true,
+  compactPeso = false, testID, accessibilityLiveRegion, selectable = false, multiline = false }: {
+  value: number; format?: 'peso' | 'percent' | 'integer'; prefix?: string; className: string; style?: StyleProp<TextStyle>; fitContent?: boolean;
+  accessibilityLabel?: string; animateOnMount?: boolean; compactPeso?: boolean; testID?: string;
+  accessibilityLiveRegion?: TextInputProps['accessibilityLiveRegion']; selectable?: boolean; multiline?: boolean;
 }) {
   const reduced = useMotionReduced();
-  const animatedValueRef = useSharedValue(0);
+  const hasValue = useRef(false);
+  const animatedValueRef = useSharedValue(animateOnMount ? 0 : value);
   useEffect(() => {
-    animatedValueRef.set(reduced ? value : withTiming(value, {
+    const firstValue = !hasValue.current;
+    hasValue.current = true;
+    cancelAnimation(animatedValueRef);
+    if (reduced || (firstValue && !animateOnMount)) {
+      animatedValueRef.set(value);
+      return () => cancelAnimation(animatedValueRef);
+    }
+    animatedValueRef.set(withTiming(value, {
       duration: motion.number,
       easing: motion.ease,
       reduceMotion: ReduceMotion.System,
     }));
-  }, [animatedValueRef, reduced, value]);
+    return () => cancelAnimation(animatedValueRef);
+  }, [animateOnMount, animatedValueRef, reduced, value]);
   const animatedProps = useAnimatedProps<TextInputProps>(() => {
-    const text = `${prefix}${animatedValue(animatedValueRef.value, format)}`;
+    const text = `${prefix}${formatAnimatedValue(animatedValueRef.value, format, compactPeso)}`;
     return { text, defaultValue: text } as unknown as Partial<TextInputProps>;
-  }, [format, prefix]);
+  }, [compactPeso, format, prefix]);
   return <AnimatedTextInput
+    testID={testID}
     accessible
-    accessibilityLabel={accessibilityLabel ?? `${prefix}${format === 'peso' ? formatPesos(value) : animatedValue(value, format)}`}
+    accessibilityLabel={accessibilityLabel ?? `${prefix}${formatAnimatedValue(value, format, compactPeso)}`}
+    accessibilityLiveRegion={accessibilityLiveRegion}
     editable={false}
-    focusable={false}
-    pointerEvents="none"
+    multiline={multiline}
+    scrollEnabled={multiline ? false : undefined}
+    focusable={selectable}
+    contextMenuHidden={!selectable}
+    showSoftInputOnFocus={false}
+    pointerEvents={selectable ? 'auto' : 'none'}
     underlineColorAndroid="transparent"
     animatedProps={animatedProps}
     className={className}
@@ -85,32 +88,11 @@ export function AnimatedNumber({ value, format = 'peso', prefix = '', className,
   />;
 }
 
-export function AnimatedPesoValue({ centavos, ...props }: {
+export function AnimatedPesoValue({ centavos, compact = false, ...props }: {
   centavos: number; prefix?: string; className: string; style?: StyleProp<TextStyle>; fitContent?: boolean; accessibilityLabel?: string;
+  animateOnMount?: boolean; compact?: boolean; testID?: string; accessibilityLiveRegion?: TextInputProps['accessibilityLiveRegion']; selectable?: boolean; multiline?: boolean;
 }) {
-  return <AnimatedNumber value={centavos} format="peso" {...props} />;
-}
-
-export function ReceivableCountBadge({ count, backgroundColor, textColor }: { count: number; backgroundColor: string; textColor: string }) {
-  const reduced = useMotionReduced();
-  const scale = useSharedValue(1);
-  const previous = useRef(count);
-  useEffect(() => {
-    if (previous.current !== count) {
-      previous.current = count;
-      scale.set(reduced ? 1 : withSequence(
-        withSpring(motion.badgeScale, { ...motion.badgeSpring, reduceMotion: ReduceMotion.System }),
-        withSpring(1, { ...motion.badgeSpring, reduceMotion: ReduceMotion.System }),
-      ));
-    }
-  }, [count, reduced, scale]);
-  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  return <MotionLayout style={animatedStyle as unknown as StyleProp<ViewStyle>}>
-    <View style={{ minWidth: tokens.size.statusIndicator - tokens.spacing.half, minHeight: tokens.size.statusIndicator - tokens.spacing.half, paddingHorizontal: tokens.spacing.half,
-      alignItems: 'center', justifyContent: 'center', borderRadius: tokens.radius.pill, backgroundColor }}>
-      <Text className="type-status-badge" style={{ color: textColor }}>{count}</Text>
-    </View>
-  </MotionLayout>;
+  return <AnimatedNumber value={centavos} format="peso" compactPeso={compact} {...props} />;
 }
 
 export function ReceivableProgressBar({ progress, color, label = 'Debt payment progress', height = 'h-2' }: {

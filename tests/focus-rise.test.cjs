@@ -50,7 +50,7 @@ function harness(initialReduced = false, platform = 'web') {
       });
     } };
     if (name === 'react-native') return { Platform: { OS: platform } };
-    if (name === '@/constants/motion') return { motion: { transition: 280 } };
+    if (name === '@/constants/motion') return { motion: { transition: 280, focusRiseDuration: 400, focusRiseStagger: 60, focusRiseOffset: 20, stagger: 40, maxStagger: 8 } };
     if (name === '@/state/motion') return { useMotionReduced: () => reduced };
     if (name === 'react-native-reanimated') return {
       default: { View: 'Animated.View' },
@@ -78,8 +78,8 @@ function harness(initialReduced = false, platform = 'web') {
       now += ms;
       for (const [id, timer] of [...timers]) if (timer.due <= now) { timers.delete(id); timer.callback(); }
     },
-    render(index = 0, children = 'card') {
-      cursor = 0; node = context.exports.FocusRise({ index, children });
+    render(index = 0, children = 'card', stagger) {
+      cursor = 0; node = context.exports.FocusRise({ index, children, ...(stagger === undefined ? {} : { stagger }) });
       while (effects.length) effects.shift()();
       return node;
     },
@@ -98,13 +98,23 @@ test('focus entrances stagger whole cards and ordinary content renders do not re
     assert.equal(node.props.children, 'card'); assert.equal(node.props.pointerEvents, 'box-none');
     assert.equal(h.style().opacity, 0); assert.equal(h.style().transform[0].translateY, 20);
     const animation = h.animations[0];
-    assert.equal(animation.delay, index * 60); assert.equal(animation.target, 1);
+    assert.equal(animation.delay, index * 40); assert.equal(animation.target, 1);
     assert.equal(animation.config.duration, 400); assert.equal(animation.config.easing, 'out(cubic)');
     h.progress().value = 0.5;
     h.render(index, 'updated filter, data or overlay');
     assert.equal(h.animations.length, 1); assert.equal(h.style().opacity, 0.5);
     assert.equal(h.style().transform[0].translateY, 10);
   }
+});
+
+test('shared stagger is capped, while dashboard blocks retain their original named interval', () => {
+  const shared = harness(); shared.render(9);
+  assert.equal(shared.animations[0].delay, 7 * 40);
+
+  const dashboard = harness(); dashboard.render(4, 'dashboard card', 60);
+  assert.equal(dashboard.animations[0].delay, 4 * 60);
+  const source = fs.readFileSync('src/components/dashboard/owner-dashboard-screen.tsx', 'utf8');
+  assert.match(source, /<FocusRise index=\{[0-4]\} stagger=\{motion\.focusRiseStagger\}/);
 });
 
 test('blur and unmount cancel pending entrances and leave retained cards fully visible', () => {
@@ -143,7 +153,7 @@ test('Android and iOS entrances wait for native presentation rather than running
     assert.equal(h.animations.length, 0, 'native presentation is still in progress');
     h.emit('transitionEnd', true); assert.equal(h.animations.length, 0, 'closing transitions cannot start entry');
     h.emit('transitionEnd');
-    assert.equal(h.animations.length, 1); assert.equal(h.animations[0].delay, 240);
+    assert.equal(h.animations.length, 1); assert.equal(h.animations[0].delay, 160);
     assert.equal(h.animations[0].config.duration, 400, 'the full duration remains after presentation');
     assert.equal(h.pending(), 0); assert.equal(h.handlers('transitionEnd').length, 0);
     h.emit('transitionEnd'); h.render(4, 'filter or overlay update');

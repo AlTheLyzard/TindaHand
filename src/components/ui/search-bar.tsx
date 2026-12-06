@@ -4,6 +4,7 @@ import { KeyboardInput } from '@/components/ui/keyboard-aware-scroll-view';
 import { IconButton } from '@/components/ui/button';
 import { PosIcon } from '@/components/pos/pos-icon';
 import tokens from '@/constants/design-tokens.json';
+import { MotionRegion, MotionSurface } from '@/components/ui/motion-content';
 
 type SearchBarProps = Omit<TextInputProps, 'style'> & {
   inputRef?: Ref<TextInputInstance>;
@@ -21,7 +22,7 @@ export function SearchBar({ inputRef, label, results, onClear, clearLabel = 'Cle
   const inputLineHeight = tokens.typography.bodyPrimary.lineHeight * fontScale;
   const inputHeight = Math.max(tokens.size.touchTarget, inputLineHeight + tokens.spacing.two);
   return <View style={[styles.root, containerStyle]}>
-    <View style={[styles.field, { borderColor: focused ? tokens.color.brightBlue : tokens.color.borderOutline }]}>
+    <MotionSurface style={[styles.field, { borderColor: focused ? tokens.color.brightBlue : tokens.color.borderOutline }]}>
       <View accessible={false} style={styles.searchIcon}><PosIcon name="search" size={20} color={tokens.color.textSecondary} /></View>
       <KeyboardInput {...props} ref={inputRef} accessibilityLabel={label}
         placeholderTextColor={props.placeholderTextColor ?? tokens.color.textPlaceholder}
@@ -32,8 +33,8 @@ export function SearchBar({ inputRef, label, results, onClear, clearLabel = 'Cle
         style={{ minWidth: 0, flex: 1, height: inputHeight, paddingVertical: 0, paddingHorizontal: 0, textAlignVertical: 'center', includeFontPadding: false,
           fontFamily: tokens.typography.weights.regular, fontSize: tokens.typography.bodyPrimary.fontSize, lineHeight: inputLineHeight, color: tokens.color.textPrimary }} />
       {!!props.value && onClear && <IconButton accessibilityLabel={clearLabel} onPress={onClear} icon={({ color, size }) => <PosIcon name="close" color={color} size={size} />} />}
-    </View>
-    {!!results && <View style={styles.results}>{results}</View>}
+    </MotionSurface>
+    {!!results && <MotionRegion style={styles.results}>{results}</MotionRegion>}
   </View>;
 }
 

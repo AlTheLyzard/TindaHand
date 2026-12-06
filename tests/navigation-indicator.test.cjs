@@ -27,6 +27,8 @@ function navigationFixture(role, selectedIndex, weights) {
     require(specifier) {
       if (specifier === 'react/jsx-runtime') return require(specifier);
       if (specifier === 'expo-image') return { Image: 'Image' };
+      if (specifier === '@/components/pos/pos-icon') return { PosIcon: 'PosIcon' };
+      if (specifier === '@/components/ui/motion-pressable') return { MotionPressable: 'MotionPressable' };
       if (specifier === 'react-native') return {
         Pressable: 'Pressable', View: 'View',
         StyleSheet: { create: styles => styles, hairlineWidth: 1 },

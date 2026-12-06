@@ -1,6 +1,7 @@
 import { KeyboardAwareScrollView as ScrollView, KeyboardViewport as KeyboardAvoidingView } from '@/components/ui/keyboard-aware-scroll-view';
 import { DashboardNavigation } from "@/components/dashboard/dashboard-navigation";
 import { BackButton } from "@/components/ui/back-button";
+import { FocusRise } from "@/components/ui/focus-rise";
 import tokens from "@/constants/design-tokens.json";
 import { useNavigationHeight } from "@/state/navigation-motion";
 import { router, useFocusEffect, type Href } from "expo-router";
@@ -19,6 +20,7 @@ export function SettingsFrame({
   storefrontArtwork = true,
   navigationRole = 'owner',
   showBack = true,
+  focusRiseHeader = false,
   children,
 }: {
   title: string;
@@ -27,6 +29,7 @@ export function SettingsFrame({
   storefrontArtwork?: boolean;
   navigationRole?: 'owner' | 'operator';
   showBack?: boolean;
+  focusRiseHeader?: boolean;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -45,6 +48,13 @@ export function SettingsFrame({
       return () => listener.remove();
     }, [back]),
   );
+  const titleHeader = <View className={`flex-row items-center gap-2 ${landing ? "mb-3" : "mb-4"}`}>
+    {showBack && <BackButton accessibilityLabel="Go back" onPress={back} />}
+    <Text accessibilityRole="header" className="min-w-0 flex-1 type-h1-display text-brand"
+      style={{ lineHeight: tokens.typography.h1Display.lineHeight * fontScale }}>
+      {title}
+    </Text>
+  </View>;
   return (
     <View className={`flex-1 ${storefrontArtwork ? '' : 'bg-canvas'}`}>
       {storefrontArtwork && <Image
@@ -72,23 +82,7 @@ export function SettingsFrame({
             className="w-full max-w-[460px] flex-1 self-center px-6"
             style={{ paddingTop: tokens.spacing.headerTitleGap }}
           >
-            <View
-              className={`flex-row items-center gap-2 ${landing ? "mb-3" : "mb-4"}`}
-            >
-              {showBack && (
-                <BackButton
-                  accessibilityLabel="Go back"
-                  onPress={back}
-                />
-              )}
-              <Text
-                accessibilityRole="header"
-                className="min-w-0 flex-1 type-h1-display text-brand"
-                style={{ lineHeight: tokens.typography.h1Display.lineHeight * fontScale }}
-              >
-                {title}
-              </Text>
-            </View>
+            {focusRiseHeader ? <FocusRise index={0}>{titleHeader}</FocusRise> : titleHeader}
             {children}
           </View>
         </ScrollView>

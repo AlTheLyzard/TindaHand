@@ -7,6 +7,7 @@ import type { ProductSelection } from '@/types/pos';
 import { selectProduct, setSelectedQuantity } from '@/utils/pos';
 import { formatPesos } from '@/utils/dashboard';
 import { AnimatedPesoValue } from '@/components/receivables/receivables-ui';
+import { MotionRegion } from '@/components/ui/motion-content';
 import { quickAddStyles } from '@/components/dashboard/quick-add-ui';
 import tokens from '@/constants/design-tokens.json';
 
@@ -63,7 +64,7 @@ export function CreditProductSelector({ selection, onChange, onRemove, onBrowse,
         </View>
       </View>;
     })}
-    {error && lines.length > 0 && <Text accessibilityRole="alert" style={quickAddStyles.error}>{error}</Text>}
+    {error && lines.length > 0 && <MotionRegion><Text accessibilityRole="alert" style={quickAddStyles.error}>{error}</Text></MotionRegion>}
     {browseButton}
   </View>;
 }

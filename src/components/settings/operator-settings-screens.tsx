@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
+import { FocusRise } from '@/components/ui/focus-rise';
 import { ConfirmationContent } from '@/components/ui/confirmation-content';
 import { MotionModal } from '@/components/ui/motion-modal';
 import { PosIcon } from '@/components/pos/pos-icon';
@@ -18,23 +19,27 @@ export const operatorSettingsHref = {
 } as const;
 
 export function OperatorSettingsLandingScreen() {
-  return <SettingsFrame title="Settings" landing parent="/operator-pos" navigationRole="operator" showBack={false} storefrontArtwork={false}>
-    <View className="mb-3"><SettingsDescription>Make TindaHand work for your store</SettingsDescription></View>
-    <SettingsSection>PREFERENCES</SettingsSection>
-    <SettingsRow title="Language" description="English" icon="language"
-      onPress={() => router.navigate('/operator-settings/language')} />
-
-    <View className="h-1" />
-    <SettingsSection>STORE TOOLS</SettingsSection>
-    <SettingsRow title="Data Management" description="Data synchronization and device storage." icon="data"
-      onPress={() => router.navigate('/operator-settings/data')} />
-
-    <View className="h-1" />
-    <SettingsSection>HELP & SUPPORT</SettingsSection>
-    <SettingsRow title="App Guide & Tutorial" description="Learn how to use TindaHand" icon="help"
-      onPress={() => router.navigate('/operator-settings/guide')} />
-    <SettingsRow title="Replay App Walkthrough" description="View the introduction again" icon="replay"
-      onPress={() => router.navigate('/operator-settings/replay')} />
+  return <SettingsFrame title="Settings" landing parent="/operator-pos" navigationRole="operator" showBack={false} storefrontArtwork={false} focusRiseHeader>
+    <FocusRise index={1}><View className="mb-3"><SettingsDescription>Make TindaHand work for your store</SettingsDescription></View></FocusRise>
+    <FocusRise index={2}><View>
+      <SettingsSection>PREFERENCES</SettingsSection>
+      <SettingsRow title="Language" description="English" icon="language"
+        onPress={() => router.navigate('/operator-settings/language')} />
+    </View></FocusRise>
+    <FocusRise index={3}><View>
+      <View className="h-1" />
+      <SettingsSection>STORE TOOLS</SettingsSection>
+      <SettingsRow title="Data Management" description="Data synchronization and device storage." icon="data"
+        onPress={() => router.navigate('/operator-settings/data')} />
+    </View></FocusRise>
+    <FocusRise index={4}><View>
+      <View className="h-1" />
+      <SettingsSection>HELP & SUPPORT</SettingsSection>
+      <SettingsRow title="App Guide & Tutorial" description="Learn how to use TindaHand" icon="help"
+        onPress={() => router.navigate('/operator-settings/guide')} />
+      <SettingsRow title="Replay App Walkthrough" description="View the introduction again" icon="replay"
+        onPress={() => router.navigate('/operator-settings/replay')} />
+    </View></FocusRise>
   </SettingsFrame>;
 }
 

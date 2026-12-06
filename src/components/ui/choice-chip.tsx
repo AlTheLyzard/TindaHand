@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
-import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { ButtonSurface } from './button';
+import { MotionText } from './motion-content';
 import tokens from '@/constants/design-tokens.json';
 
 /** Compact visible pills retain a full touch slot and their selection semantics. */
@@ -17,8 +18,8 @@ export function ChoiceChip({ label, selected, radio = false, compact = false, wr
       hitSlop={8}
       style={{ minHeight: 34, minWidth: tokens.size.touchTarget, paddingHorizontal: compact ? 8 : 12, paddingVertical: 6,
         borderRadius: tokens.radius.pill, justifyContent: 'center', alignItems: 'center' }}>
-      {({ color }) => <Text style={{ flexShrink: 1, textAlign: 'center', fontFamily: tokens.typography.weights.semibold,
-        fontSize: tokens.typography.labelNav.fontSize, lineHeight: tokens.typography.labelNav.lineHeight, color }}>{label}</Text>}
+      {({ color }) => <MotionText style={{ flexShrink: 1, textAlign: 'center', fontFamily: tokens.typography.weights.semibold,
+        fontSize: tokens.typography.labelNav.fontSize, lineHeight: tokens.typography.labelNav.lineHeight, color }}>{label}</MotionText>}
     </ButtonSurface>
   </View>;
 }

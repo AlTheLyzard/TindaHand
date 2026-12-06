@@ -7,6 +7,7 @@ import { ReportFilters } from './report-filters';
 import { ReportContent } from './report-content';
 import { Button, IconButton } from '@/components/ui/button';
 import { MotionModal } from '@/components/ui/motion-modal';
+import { MotionRegion } from '@/components/ui/motion-content';
 import { ConfirmationActions } from '@/components/ui/confirmation-actions';
 import { SuccessContent } from '@/components/ui/success-content';
 import { EmptyState, Skeleton, SkeletonBar } from '@/components/ui/content-state';
@@ -78,7 +79,7 @@ export function FinancialReportScreen({ kind }: { kind: ReportKind }) {
               <IconButton accessibilityLabel={t('common.close')} disabled={generating} onPress={cancel} className="absolute -right-3 -top-3" icon={({ color }) => <PosIcon name="close" size={18} color={color} />} />
             </View>
             <Text className="mb-5 type-micro-financial-rate leading-[22px] text-text-primary">{t('financial.downloadMessage')}</Text>
-            {exportError && <Text accessibilityRole="alert" className="mb-4 type-micro-caption text-error-base">{t('financial.failed')}</Text>}
+            {exportError && <MotionRegion><Text accessibilityRole="alert" className="mb-4 type-micro-caption text-error-base">{t('financial.failed')}</Text></MotionRegion>}
             <ConfirmationActions destructive={false} cancelVariant="secondary" busy={generating}
               confirmLabel={t(generating ? 'financial.generating' : 'financial.download')} cancelLabel={t('common.cancel')}
               onConfirm={download} onCancel={cancel} />
