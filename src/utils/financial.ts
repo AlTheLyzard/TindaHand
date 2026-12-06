@@ -46,14 +46,22 @@ export function accountExplanation(normal: 'debit' | 'credit', name: string) {
   }
   return `${name}: Ang credit ay nagdadagdag sa account na ito; ang debit ay nagbabawas. Karaniwan itong tumataas kapag may kita, utang, o puhunan.`;
 }
+function journalTypeRank(id: string): number {
+  const bare = id.replace(/^local-/, '');
+  if (bare.startsWith('debt-cogs-') || bare.startsWith('cogs-')) return 1;
+  if (bare.startsWith('sale-') || bare.startsWith('debt-')) return 0;
+  return 2;
+}
 export function calculateFinancialReport(data: FinancialDataset, kind: ReportKind, selection: ReportSelection, generatedAt: string): FinancialReport {
   const error = selectionError(selection);
   if (error) throw new Error(error);
   if (kind === 'balance-sheet' && selection.from !== selection.to) throw new Error('Balance Sheet requires one As of Date.');
-  // Chronological: by date, then by time of the transaction. Array#sort is stable,
-  // so same-timestamp entries (a sale and its cost-of-sale) keep posting order.
+  // Chronological: by date, then full timestamp, then a fixed per-type rank
+  // (revenue before its cost-of-sale), then id.
   const entries = [...data.entries].sort((a, b) => a.date.localeCompare(b.date)
-    || (a.occurredAt ? (b.occurredAt ? Date.parse(a.occurredAt) - Date.parse(b.occurredAt) : -1) : (b.occurredAt ? 1 : 0)));
+    || (a.occurredAt ? (b.occurredAt ? Date.parse(a.occurredAt) - Date.parse(b.occurredAt) : -1) : (b.occurredAt ? 1 : 0))
+    || journalTypeRank(a.id) - journalTypeRank(b.id)
+    || a.id.localeCompare(b.id));
   const period = entries.filter(entry => entry.date >= selection.from && entry.date <= selection.to);
   const dayMap = new Map<string, JournalDay>();
   for (const entry of period) {

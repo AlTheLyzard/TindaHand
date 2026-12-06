@@ -238,6 +238,8 @@ export function buildLocalJournalEntries(input: LocalLedgerInput): JournalEntry[
   }
 
   for (const payment of input.receivablePayments) {
+    // The amount paid at POS checkout is already in the sale entry (Dr Cash).
+    if (payment.id.startsWith('initial-payment-')) continue;
     entries.push(postReceivablePaymentEntry(payment));
   }
 

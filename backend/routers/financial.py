@@ -60,6 +60,35 @@ def _lines(*pairs):
     return [{"accountId": a, "debit": d, "credit": c} for a, d, c in pairs]
 
 
+def _type_rank(entry_id: str) -> int:
+    """Tie-break rank so a revenue entry precedes its cost-of-sale entry."""
+    if entry_id.startswith(("sale-", "debt-cogs-")):
+        return 1 if entry_id.startswith("debt-cogs-") else 0
+    if entry_id.startswith("cogs-"):
+        return 1
+    if entry_id.startswith("debt-") and not entry_id.startswith("debt-cogs-"):
+        return 0
+    return 2
+
+
+def sort_journal_entries(entries: List[JournalEntryOut]) -> List[JournalEntryOut]:
+    """
+    Chronological journal order: displayed Manila date, then the full
+    transaction timestamp, then a fixed per-type rank (sale before its COGS),
+    then id. Entries without a timestamp go last within their day.
+    """
+    return sorted(
+        entries,
+        key=lambda e: (
+            e.date,
+            e.occurredAt is None,
+            e.occurredAt or "",
+            _type_rank(e.id),
+            e.id,
+        ),
+    )
+
+
 def cash_balance_from_entries(entries: List[JournalEntryOut]) -> int:
     """Pera sa Kaha = Cash debits minus Cash credits across the given entries."""
     return sum(
@@ -333,10 +362,4 @@ def get_journal(
     if to_date:
         entries = [e for e in entries if e.date <= to_date]
 
-    # Sort by date ascending (journal order)
-    # Chronological: by Manila date, then by the time the transaction happened.
-    # The sort is stable, so entries with the same timestamp (a sale and its
-    # cost-of-sale entry) keep their posting order. Entries without a
-    # timestamp go last within their day.
-    entries.sort(key=lambda e: (e.date, e.occurredAt is None, e.occurredAt or ""))
-    return entries
+    return sort_journal_entries(entries)
