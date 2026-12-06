@@ -201,5 +201,47 @@ class BatchExpiryUpdateTest(unittest.TestCase):
         db.close()
 
 
+class RestockAfterSellOutTest(unittest.TestCase):
+    """Sold out (0) -> restock 5 -> server stock is 5 and one unit can be sold."""
+
+    def test_restock_after_sell_out_is_sellable(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        import models
+        from database import Base
+        from routers.inventory import restock_product
+        from routers.pos import _deduct_stock
+        from schemas import RestockIn
+
+        engine = create_engine("sqlite://")
+        Base.metadata.create_all(engine)
+        Session = sessionmaker(bind=engine)
+        db = Session()
+        db.add(models.MayAri(id=1, full_name="Owner", email="o@example.com", password_hash="x"))
+        db.add(models.Product(id="prod-1", owner_id=1, name="Candy", category=models.ProductCategory.snacks,
+                              unit_price_centavos=1500, cost_centavos=1200, stock=3))
+        db.add(models.StockBatch(id="b1", product_id="prod-1", quantity=3, no_expiry=True))
+        db.commit()
+        _deduct_stock(db.get(models.Product, "prod-1"), 3, db)
+        db.commit()
+        self.assertEqual(db.get(models.Product, "prod-1").stock, 0)
+        db.close()
+
+        db = Session()
+        restock_product("prod-1", RestockIn(quantity=5, stockDate="2026-12-06", expirationDate="noExpiry"),
+                        db=db, current_user={"db_id": 1, "role": "owner"})
+        db.close()
+
+        db = Session()
+        p = db.get(models.Product, "prod-1")
+        self.assertEqual(p.stock, 5)  # what checkout validates against (p.stock >= quantity)
+        _deduct_stock(p, 1, db)
+        db.commit()
+        self.assertEqual(db.get(models.Product, "prod-1").stock, 4)
+        db.close()
+        engine.dispose()
+
+
 if __name__ == "__main__":
     unittest.main()

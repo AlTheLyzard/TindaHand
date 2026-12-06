@@ -25,6 +25,7 @@ import { inventoryRules } from '@/constants/inventory-rules';
 import { formatPesos } from '@/utils/dashboard';
 import { parsePaymentAmount } from '@/utils/pos-payment';
 import { restockTotalCentavos } from '@/utils/restock-cost';
+import { flushPendingSales } from '@/services/pending-sales';
 import { hasCapability } from '@/utils/operator-access';
 import { motion } from '@/constants/motion';
 import { useMotionReduced } from '@/state/motion';
@@ -182,14 +183,26 @@ export function ProductScreen() {
             expirationDate: expiryBatch?.expirationDate ?? 'noExpiry',
             costCentavos: restockTotalCentavos(parsePaymentAmount(restockCost), total),
           });
-        } catch {
-          // Offline or server error — fall through and dispatch locally anyway.
+        } catch (restockFailure) {
+          // Never record stock locally that the server doesn't have: POS reads the
+          // server's stock and would show "Out of Stock" (and checkout would 422).
+          busy.current = false; setSaving(false); setConfirmation(null);
+          setError('The restock could not be saved to the server, so no stock was added. '
+            + (restockFailure instanceof Error ? restockFailure.message : 'Check your connection and try again.'));
+          return;
         }
       }
       const saved = dispatch({ type: 'restock', record: { id: restockId, productId: product.id, itemName: product.name,
         quantity: total, costCentavos: restockTotalCentavos(parsePaymentAmount(restockCost), total),
         stockDate: draft.details.stockDate, expirationDate: '', batches: toStockBatches(draft.batches), recordedAt: new Date().toISOString() } });
       if (!saved) { busy.current = false; setSaving(false); setConfirmation(null); setError('Changes could not be saved. Check total stock and values, then try again.'); return; }
+      if (product.id.startsWith('prod-')) {
+        // Make the shared store (Inventory + POS) match the server, then retry any
+        // sales that were queued while this product had no stock.
+        await refetchProducts();
+        const ownerId = owner?.id ?? operatorSession?.ownerId;
+        if (ownerId) void flushPendingSales(ownerId).catch(() => undefined);
+      }
       finish('Added ' + total + ' units to ' + product!.name + '.');
       return;
     }

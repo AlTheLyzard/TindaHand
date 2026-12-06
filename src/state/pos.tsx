@@ -130,8 +130,10 @@ function usePosState() {
           const result = await checkout(command);
           change = result.change;
           serverCommitted = true;
-          // The connection works — push anything queued earlier as well.
+          // The connection works — push anything queued earlier as well, and
+          // re-sync stock from the server so POS and Inventory show the same numbers.
           void flushPendingSales(ownerId).catch(() => undefined);
+          void Promise.resolve(refetchProducts()).catch(() => undefined);
         } catch (error) {
           if (error instanceof ApiError && error.status < 500) {
             // The server answered and refused the sale (stock conflict, invalid
