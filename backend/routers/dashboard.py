@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session, joinedload
 from database import get_db
 from auth import get_current_user, require_role
 from models import Sale, SaleLine, CustomerDebt, StoreDebt, StoreDebtPayment, CashMovement, Asset, Expense, DebtPayment, Restock
-from routers.financial import build_journal_entries, cash_balance_from_entries
+from routers.financial import build_journal_entries, cash_balance_from_entries, restock_total_cost_centavos
 from schemas import (
     DashboardSummary, TopProduct,
     CashMovementOut, CashMovementCreate,
@@ -200,7 +200,11 @@ def dashboard_summary(
     # Cash OUT: inventory purchase costs (paninda restock — credit Cash)
     #   Only counted when cost_centavos was recorded (nullable; older restocks without cost = 0).
     all_restocks = db.query(Restock).filter(Restock.owner_id == owner_id).all()
-    total_restock_costs_centavos = sum(r.cost_centavos for r in all_restocks if r.cost_centavos is not None)
+    total_restock_costs_centavos = sum(restock_total_cost_centavos(r) for r in all_restocks)
+
+    def _restock_date(r):
+        # Restock has recorded_at (not occurred_at)
+        return _to_manila_naive(r.recorded_at).date() if r.recorded_at is not None else None
 
     # Pera sa Kaha = all Cash debits minus all Cash credits, computed from the
     # SAME journal entries that feed the General Journal / Ledger / Balance Sheet
@@ -223,12 +227,6 @@ def dashboard_summary(
         d = _to_manila_naive(e.occurred_at).date()
         return e.amount_centavos if d == today else 0
 
-    def _restock_in_period(r, start: date) -> int:
-        if not hasattr(r, 'occurred_at') or r.occurred_at is None or r.cost_centavos is None:
-            return 0
-        d = _to_manila_naive(r.occurred_at).date()
-        return r.cost_centavos if d >= start else 0
-
     def _sdp_in_period(p, start: date) -> int:
         if not hasattr(p, 'occurred_at') or p.occurred_at is None:
             return 0
@@ -246,10 +244,8 @@ def dashboard_summary(
         and _to_manila_naive(p.occurred_at).date() == today
     )
     restock_today = sum(
-        r.cost_centavos for r in all_restocks
-        if r.cost_centavos is not None and hasattr(r, 'occurred_at')
-        and r.occurred_at is not None
-        and _to_manila_naive(r.occurred_at).date() == today
+        restock_total_cost_centavos(r) for r in all_restocks
+        if _restock_date(r) == today
     )
     total_expenses_today_centavos = expenses_today + sdp_today + restock_today
 
@@ -264,10 +260,8 @@ def dashboard_summary(
         and _to_manila_naive(p.occurred_at).date() >= week_start_manila
     )
     restock_week = sum(
-        r.cost_centavos for r in all_restocks
-        if r.cost_centavos is not None and hasattr(r, 'occurred_at')
-        and r.occurred_at is not None
-        and _to_manila_naive(r.occurred_at).date() >= week_start_manila
+        restock_total_cost_centavos(r) for r in all_restocks
+        if _restock_date(r) is not None and _restock_date(r) >= week_start_manila
     )
     total_expenses_this_week_centavos = expenses_week + sdp_week + restock_week
 
@@ -282,10 +276,8 @@ def dashboard_summary(
         and _to_manila_naive(p.occurred_at).date() >= month_start
     )
     restock_month = sum(
-        r.cost_centavos for r in all_restocks
-        if r.cost_centavos is not None and hasattr(r, 'occurred_at')
-        and r.occurred_at is not None
-        and _to_manila_naive(r.occurred_at).date() >= month_start
+        restock_total_cost_centavos(r) for r in all_restocks
+        if _restock_date(r) is not None and _restock_date(r) >= month_start
     )
     total_expenses_this_month_centavos = expenses_month + sdp_month + restock_month
 
