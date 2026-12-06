@@ -128,7 +128,9 @@ class ProductUpdate(BaseModel):
 
 class BatchUpdate(BaseModel):
     """Body for PATCH /inventory/products/{id}/batches/{batch_id}"""
-    quantity: int   # new absolute quantity (must be >= 0)
+    quantity: Optional[int] = None          # new absolute quantity (must be >= 0)
+    noExpiry: Optional[bool] = None         # True clears the lot's expiry date
+    expirationDate: Optional[str] = None    # YYYY-MM-DD; ignored when noExpiry is True
 
 class RestockIn(BaseModel):
     """Body for POST /inventory/products/{id}/restock"""

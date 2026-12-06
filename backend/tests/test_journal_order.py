@@ -142,5 +142,64 @@ class RestockJournalTest(unittest.TestCase):
         )
 
 
+class BatchExpiryUpdateTest(unittest.TestCase):
+    """PATCH /inventory/products/{id}/batches/{id} must persist a lot's expiry date."""
+
+    def setUp(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        import models
+        from database import Base
+
+        self.models = models
+        self.engine = create_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.Session = sessionmaker(bind=self.engine)
+        db = self.Session()
+        db.add(models.MayAri(id=1, full_name="Owner", email="o@example.com", password_hash="x"))
+        db.add(models.Product(
+            id="prod-1", owner_id=1, name="tj cheesedog", category=models.ProductCategory.snacks,
+            unit_price_centavos=1500, cost_centavos=1200, stock=5, expiration_date="2027-10-07",
+        ))
+        db.add(models.StockBatch(id="b1", product_id="prod-1", quantity=5, no_expiry=False, expiration_date="2027-10-07"))
+        db.commit()
+        db.close()
+
+    def tearDown(self):
+        self.engine.dispose()
+
+    def test_new_expiry_persists_and_product_expiry_follows(self):
+        from routers.inventory import update_batch
+        from schemas import BatchUpdate
+
+        db = self.Session()
+        out = update_batch("prod-1", "b1", BatchUpdate(quantity=5, noExpiry=False, expirationDate="2027-04-01"),
+                           db=db, current_user={"db_id": 1, "role": "owner"})
+        self.assertEqual(out.batches[0].expirationDate, "2027-04-01")
+        db.close()
+
+        # A brand-new session = what a later fetch / re-login sees.
+        db = self.Session()
+        batch = db.query(self.models.StockBatch).filter_by(id="b1").one()
+        self.assertEqual((batch.expiration_date, batch.no_expiry, batch.quantity), ("2027-04-01", False, 5))
+        self.assertEqual(db.query(self.models.Product).filter_by(id="prod-1").one().expiration_date, "2027-04-01")
+        db.close()
+
+    def test_bad_date_rejected_and_no_expiry_clears(self):
+        from fastapi import HTTPException
+
+        from routers.inventory import update_batch
+        from schemas import BatchUpdate
+
+        db = self.Session()
+        user = {"db_id": 1, "role": "owner"}
+        with self.assertRaises(HTTPException):
+            update_batch("prod-1", "b1", BatchUpdate(expirationDate="04/01/2027"), db=db, current_user=user)
+        out = update_batch("prod-1", "b1", BatchUpdate(noExpiry=True), db=db, current_user=user)
+        self.assertEqual((out.batches[0].noExpiry, out.batches[0].expirationDate), (True, None))
+        db.close()
+
+
 if __name__ == "__main__":
     unittest.main()

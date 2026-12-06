@@ -174,15 +174,15 @@ export async function deleteBatch(productId: string, batchId: string): Promise<v
   return apiFetch<void>(`/inventory/products/${productId}/batches/${batchId}`, { method: "DELETE" });
 }
 
-/** Update the quantity of a single stock batch. Returns the updated product. */
+/** Update a stock batch's quantity and/or expiry date. Returns the updated product. */
 export async function updateBatch(
   productId: string,
   batchId: string,
-  quantity: number,
+  patch: { quantity?: number; noExpiry?: boolean; expirationDate?: string | null },
 ): Promise<ApiProduct> {
   return apiFetch<ApiProduct>(`/inventory/products/${productId}/batches/${batchId}`, {
     method: "PATCH",
-    body: JSON.stringify({ quantity }),
+    body: JSON.stringify(patch),
   });
 }
 

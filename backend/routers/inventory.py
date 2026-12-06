@@ -256,9 +256,15 @@ def update_batch(
     db: Session = Depends(get_db),
     current_user = Depends(require_role("owner")),
 ):
-    """Update the quantity of a single stock batch. Recalculates product.stock."""
-    if body.quantity < 0:
+    """Update a stock batch's quantity and/or expiry date. Recalculates product.stock
+    and the product-level expiration."""
+    if body.quantity is not None and body.quantity < 0:
         raise HTTPException(422, "Quantity cannot be negative")
+    if body.noExpiry is not True and body.expirationDate is not None:
+        try:
+            datetime.strptime(body.expirationDate, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(422, "expirationDate must be YYYY-MM-DD")
     owner_id = current_user["db_id"]
     p = db.query(Product).filter(
         Product.id == product_id,
@@ -273,7 +279,14 @@ def update_batch(
     ).first()
     if not batch:
         raise HTTPException(404, "Batch not found")
-    batch.quantity = body.quantity
+    if body.quantity is not None:
+        batch.quantity = body.quantity
+    if body.noExpiry is True:
+        batch.no_expiry = True
+        batch.expiration_date = None
+    elif body.expirationDate is not None:
+        batch.no_expiry = False
+        batch.expiration_date = body.expirationDate
     _recalc_stock(p)
     # Keep product-level expiration in sync with earliest live batch expiry
     dated_batches = [b for b in p.batches if not b.no_expiry and b.expiration_date and b.quantity > 0]

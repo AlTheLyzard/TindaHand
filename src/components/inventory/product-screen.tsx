@@ -38,7 +38,7 @@ const makeId = () => 'inv-' + Date.now() + '-' + Math.random().toString(36).slic
 export function ProductScreen() {
   const push = usePushOnce();
   const params = useLocalSearchParams<{ id?: string; mode?: string }>();
-  const { store, getStore, dispatch, setFeedback } = useInventory();
+  const { store, getStore, dispatch, setFeedback, refetchProducts } = useInventory();
   const { owner, deviceSession } = useAuthFlow();
   const operatorSession = deviceSession?.role === 'operator' ? deviceSession : null;
   const canEditProduct = !!owner || hasCapability(operatorSession, 'inventory-edit');
@@ -238,17 +238,29 @@ export function ProductScreen() {
             // Offline — keep the local edit.
           }
         }
-        // Update quantities for batches that existed before this edit and
-        // whose quantity changed (e.g. owner reduced stock due to damaged goods).
+        // Save every existing lot whose quantity OR expiry changed through the
+        // batch endpoint (the product PATCH never touches lot dates).
         const originalBatches = productBatches(product);
         const originalBatchMap = new Map(originalBatches.map(b => [b.id, b]));
         const changedBatches = (builtProduct.batches ?? []).filter(b => {
           const original = originalBatchMap.get(b.id);
-          return original && original.quantity !== b.quantity;
+          return original && (original.quantity !== b.quantity
+            || original.noExpiry !== b.noExpiry
+            || original.expirationDate !== b.expirationDate);
         });
-        await Promise.allSettled(
-          changedBatches.map(b => updateBatchApi(product.id, b.id, b.quantity))
-        );
+        if (owner) {
+          const results = await Promise.allSettled(changedBatches.map(b => updateBatchApi(product.id, b.id,
+            b.noExpiry
+              ? { quantity: b.quantity, noExpiry: true }
+              : { quantity: b.quantity, noExpiry: false, expirationDate: b.expirationDate })));
+          if (results.some(r => r.status === 'rejected')) {
+            // Do not claim "saved" when the server rejected a lot change; reload server truth.
+            await refetchProducts();
+            busy.current = false; setSaving(false); setConfirmation(null);
+            setError('Some stock lot changes could not be saved to the server. Please try again.');
+            return;
+          }
+        }
         // Delete any batches that were removed during this edit.
         // Compare the original product's batches against the saved draft's batches
         // and call the backend for each one that was removed.
@@ -262,6 +274,8 @@ export function ProductScreen() {
     }
     const saved = dispatch({ type: 'saveProduct', product: builtProduct });
     if (!saved) { busy.current = false; setSaving(false); setConfirmation(null); setError('Changes could not be saved. Check total stock and values, then try again.'); return; }
+    // Sync from the server so what's shown is exactly what was persisted.
+    if (mode === 'edit' && product?.id.startsWith('prod-')) await refetchProducts();
     finish(draft.details.name.trim() + (mode === 'edit' ? ' updated successfully.' : ' added successfully.'));
   }
   async function removeProduct() {
