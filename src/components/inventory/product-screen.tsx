@@ -24,6 +24,7 @@ import { batchErrors, buildDraftProduct, clearInventoryStep, createInventoryDraf
 import { inventoryRules } from '@/constants/inventory-rules';
 import { formatPesos } from '@/utils/dashboard';
 import { parsePaymentAmount } from '@/utils/pos-payment';
+import { restockTotalCentavos } from '@/utils/restock-cost';
 import { hasCapability } from '@/utils/operator-access';
 import { motion } from '@/constants/motion';
 import { useMotionReduced } from '@/state/motion';
@@ -69,8 +70,9 @@ export function ProductScreen() {
   const pending = useRef<(() => void) | null>(null);
   const [id] = useState(makeId);
   const [restockId] = useState(makeId);
+  // Per-piece cost (presyong walang tubo), prefilled with the product's current cost.
+  // The total (unit × quantity) is what gets sent as costCentavos.
   const [restockCost, setRestockCost] = useState(() =>
-    // Pre-fill with the product's unit cost × 0 so the field starts blank but ready
     product ? (product.costCentavos / 100).toFixed(2) : ''
   );
   const today = todayInManila();
@@ -174,20 +176,18 @@ export function ProductScreen() {
       if (product.id.startsWith('prod-')) {
         try {
           const expiryBatch = draft.batches.find(b => !b.noExpiry && b.expirationDate);
-          const parsedCost = parsePaymentAmount(restockCost);
           await addRestockApi(product.id, {
             quantity: total,
             stockDate: draft.details.stockDate || today,
             expirationDate: expiryBatch?.expirationDate ?? 'noExpiry',
-            costCentavos: parsedCost != null && parsedCost > 0 ? parsedCost : null,
+            costCentavos: restockTotalCentavos(parsePaymentAmount(restockCost), total),
           });
         } catch {
           // Offline or server error — fall through and dispatch locally anyway.
         }
       }
-      const parsedCostLocal = parsePaymentAmount(restockCost);
       const saved = dispatch({ type: 'restock', record: { id: restockId, productId: product.id, itemName: product.name,
-        quantity: total, costCentavos: parsedCostLocal != null && parsedCostLocal > 0 ? parsedCostLocal : null,
+        quantity: total, costCentavos: restockTotalCentavos(parsePaymentAmount(restockCost), total),
         stockDate: draft.details.stockDate, expirationDate: '', batches: toStockBatches(draft.batches), recordedAt: new Date().toISOString() } });
       if (!saved) { busy.current = false; setSaving(false); setConfirmation(null); setError('Changes could not be saved. Check total stock and values, then try again.'); return; }
       finish('Added ' + total + ' units to ' + product!.name + '.');
@@ -359,9 +359,16 @@ export function ProductScreen() {
       <InvText bold size={11} color={tokens.color.textSecondary}>STOCK LOTS</InvText>{productBatches(product).map((batch, index) => <ExistingBatchCard key={batch.id} batch={batch} index={index} />)}
       {batchCards}
       <InvDateField compact label="Stock date" value={draft.details.stockDate} onChange={v => update('stockDate', v)} error={errors.stockDate} />
-      <InvField money label="Total Restock Cost (optional)" value={restockCost} onChangeText={setRestockCost}
+      <InvField money label="Cost per piece — presyong walang tubo" value={restockCost} onChangeText={setRestockCost}
         placeholder="0.00" keyboardType="decimal-pad" returnKeyType="done" onSubmitEditing={Keyboard.dismiss} />
-      <InvText size={10}>Halaga ng biniling paninda — ibabawas sa Pera sa Kaha.</InvText>
+      {(() => {
+        const unit = parsePaymentAmount(restockCost);
+        const sum = restockTotalCentavos(unit, total);
+        return <InvText bold size={12} color={tokens.color.textPrimary}>{sum === null || unit === null
+          ? 'Enter the cost per piece to see the total.'
+          : formatPesos(unit) + ' × ' + total + ' pcs = ' + formatPesos(sum)}</InvText>;
+      })()}
+      <InvText size={10}>Halaga ng biniling paninda — ibabawas sa Pera sa Kaha. Hindi nito binabago ang naka-save na presyo ng produkto.</InvText>
       <InvText size={10}>Existing batch dates stay unchanged.</InvText>
     </> : mode === 'add' && step === 'review' && reviewProduct ? <ProductReview product={reviewProduct} />
     : mode === 'add' && step === 'stock' ? <>{productHeader({ name: draft.details.name, category: draft.details.category as InventoryProduct['category'], unitPriceCentavos: parsePaymentAmount(draft.details.sellingPrice) ?? 0, photoUri: draft.details.photoUri })}{batchCards}</>

@@ -99,6 +99,19 @@ def cash_balance_from_entries(entries: List[JournalEntryOut]) -> int:
     )
 
 
+def restock_total_cost_centavos(restock) -> int:
+    """Total cash paid for a restock. Restock.cost_centavos is the TOTAL (the app
+    sends total cost, not unit cost). If it is missing/0, fall back to the
+    product's unit cost × quantity restocked."""
+    cost = restock.cost_centavos
+    if cost and cost > 0:
+        return int(cost)
+    product = restock.product
+    if product is not None and product.cost_centavos and restock.quantity:
+        return int(product.cost_centavos) * int(restock.quantity)
+    return 0
+
+
 def build_journal_entries(db: Session, owner_id: int) -> List[JournalEntryOut]:
     """
     Build every journal entry for a store (unfiltered, unsorted).
@@ -251,8 +264,8 @@ def build_journal_entries(db: Session, owner_id: int) -> List[JournalEntryOut]:
     # ── 4. Restocks (inventory purchases for cash) ───────────────────────────
     restocks = db.query(Restock).filter(Restock.owner_id == owner_id).all()
     for restock in restocks:
-        cost = restock.cost_centavos
-        if not cost or cost <= 0:
+        cost = restock_total_cost_centavos(restock)
+        if cost <= 0:
             continue
         # Restock uses stock_date (YYYY-MM-DD string), not a datetime
         date = restock.stock_date

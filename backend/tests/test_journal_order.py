@@ -87,5 +87,60 @@ class StoreDebtJournalTest(unittest.TestCase):
         self.assertEqual(payables, 25000)
 
 
+class RestockJournalTest(unittest.TestCase):
+    """Restock posts Dr Paninda / Cr Pera sa Kaha (cash) for the TOTAL cost."""
+
+    def setUp(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        import models
+        from database import Base
+
+        self.models = models
+        self.engine = create_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.db = sessionmaker(bind=self.engine)()
+        self.db.add(models.MayAri(id=1, full_name="Owner", email="o@example.com", password_hash="x"))
+        self.db.add(models.Product(
+            id="prod-1", owner_id=1, name="Candy", category=models.ProductCategory.snacks,
+            unit_price_centavos=1500, cost_centavos=1200, stock=0,
+        ))
+        self.db.commit()
+
+    def tearDown(self):
+        self.db.close()
+        self.engine.dispose()
+
+    def _restock(self, id_, cost):
+        self.db.add(self.models.Restock(
+            id=id_, owner_id=1, product_id="prod-1", item_name="Candy", quantity=10,
+            cost_centavos=cost, stock_date="2026-12-05", expiration_date="noExpiry",
+        ))
+        self.db.commit()
+
+    def test_10_pcs_at_12_pesos_posts_120_pesos(self):
+        from routers.financial import build_journal_entries, cash_balance_from_entries
+
+        self._restock("restock-a", 12000)  # app sends unit ₱12.00 × 10 pcs
+        entries = build_journal_entries(self.db, 1)
+        entry = next(e for e in entries if e.id == "restock-restock-a")
+        self.assertEqual(
+            [(l.accountId, l.debit, l.credit) for l in entry.lines],
+            [("inventory", 12000, 0), ("cash", 0, 12000)],
+        )
+        self.assertEqual(cash_balance_from_entries(entries), -12000)
+
+    def test_missing_cost_falls_back_to_product_cost_times_quantity(self):
+        from routers.financial import build_journal_entries
+
+        self._restock("restock-b", None)
+        entry = next(e for e in build_journal_entries(self.db, 1) if e.id == "restock-restock-b")
+        self.assertEqual(
+            [(l.accountId, l.debit, l.credit) for l in entry.lines],
+            [("inventory", 12000, 0), ("cash", 0, 12000)],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
