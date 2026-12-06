@@ -50,7 +50,10 @@ export function calculateFinancialReport(data: FinancialDataset, kind: ReportKin
   const error = selectionError(selection);
   if (error) throw new Error(error);
   if (kind === 'balance-sheet' && selection.from !== selection.to) throw new Error('Balance Sheet requires one As of Date.');
-  const entries = [...data.entries].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  // Chronological: by date, then by time of the transaction. Array#sort is stable,
+  // so same-timestamp entries (a sale and its cost-of-sale) keep posting order.
+  const entries = [...data.entries].sort((a, b) => a.date.localeCompare(b.date)
+    || (a.occurredAt ? (b.occurredAt ? Date.parse(a.occurredAt) - Date.parse(b.occurredAt) : -1) : (b.occurredAt ? 1 : 0)));
   const period = entries.filter(entry => entry.date >= selection.from && entry.date <= selection.to);
   const dayMap = new Map<string, JournalDay>();
   for (const entry of period) {

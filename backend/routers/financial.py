@@ -25,6 +25,7 @@ from auth import require_role
 from models import (
     Sale, SaleLine, CustomerDebt, DebtPayment,
     Expense, StoreDebt, StoreDebtPayment, Restock,
+    Asset, CashMovement, Product,
 )
 from schemas import JournalEntryOut
 
@@ -45,19 +46,39 @@ def _manila_date(dt) -> str:
     return manila.strftime("%Y-%m-%d")
 
 
+def _iso(dt) -> Optional[str]:
+    """UTC ISO-8601 timestamp used to order entries within a day."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=tz.utc)
+    return dt.astimezone(tz.utc).isoformat()
+
+
 def _lines(*pairs):
     """Build journal lines from (accountId, debit, credit) tuples."""
     return [{"accountId": a, "debit": d, "credit": c} for a, d, c in pairs]
 
 
-@router.get("/journal", response_model=List[JournalEntryOut])
-def get_journal(
-    from_date: Optional[str] = Query(None, description="YYYY-MM-DD (Asia/Manila)"),
-    to_date: Optional[str] = Query(None, description="YYYY-MM-DD (Asia/Manila)"),
-    db: Session = Depends(get_db),
-    current_user=Depends(require_role("owner")),
-):
-    owner_id = current_user["db_id"]
+def cash_balance_from_entries(entries: List[JournalEntryOut]) -> int:
+    """Pera sa Kaha = Cash debits minus Cash credits across the given entries."""
+    return sum(
+        line.debit - line.credit
+        for entry in entries
+        for line in entry.lines
+        if line.accountId == "cash"
+    )
+
+
+def build_journal_entries(db: Session, owner_id: int) -> List[JournalEntryOut]:
+    """
+    Build every journal entry for a store (unfiltered, unsorted).
+
+    This is the single source of truth for the Cash account: the dashboard's
+    "Pera sa Kaha" is computed from these same entries via
+    cash_balance_from_entries(), so the Balance Sheet Cash line and the
+    dashboard can never drift apart.
+    """
     entries: List[JournalEntryOut] = []
 
     # ── 1. Sales ─────────────────────────────────────────────────────────────
@@ -87,6 +108,7 @@ def get_journal(
 
         entries.append(JournalEntryOut(
             id=f"sale-{sale.id}",
+            occurredAt=_iso(sale.occurred_at),
             date=date,
             description=f"POS Sale #{sale.id}",
             lines=rev_lines,
@@ -100,6 +122,7 @@ def get_journal(
         if cogs > 0:
             entries.append(JournalEntryOut(
                 id=f"cogs-{sale.id}",
+                occurredAt=_iso(sale.occurred_at),
                 date=date,
                 description=f"Cost of sale #{sale.id}",
                 lines=_lines(("cogs", cogs, 0), ("inventory", 0, cogs)),
@@ -116,6 +139,7 @@ def get_journal(
         name = debt.name if debt else "Customer"
         entries.append(JournalEntryOut(
             id=f"recv-{payment.id}",
+            occurredAt=_iso(payment.occurred_at),
             date=date,
             description=f"Customer payment — {name}",
             lines=_lines(
@@ -123,6 +147,55 @@ def get_journal(
                 ("receivables", 0, payment.amount_centavos),
             ),
         ))
+
+    # ── 2b. Utang recorded outside POS (Quick Add / Receivables screen) ───────
+    #   POS credit sales already debit AR in their sale entry (sale_id set), so
+    #   only debts without a sale are posted here. Every utang must debit
+    #   Sisingilin when it is created; collections (section 2) then credit it.
+    #   • Cash lent       → Debit AR, Credit Cash
+    #   • Goods on credit → Debit AR, Credit Sales, plus COGS / Inventory at cost
+    #                       for item lines with a known product
+    product_cost = {
+        p.id: (p.cost_centavos or 0)
+        for p in db.query(Product).filter(Product.owner_id == owner_id).all()
+    }
+    for debt in debts:
+        if debt.sale_id:
+            continue
+        amount = debt.original_amount_centavos or 0
+        if amount <= 0:
+            continue
+        date = _manila_date(debt.occurred_at)
+        borrowing = getattr(debt.borrowing, "value", debt.borrowing) or "cash"
+        if borrowing == "product":
+            entries.append(JournalEntryOut(
+                id=f"debt-{debt.id}",
+                occurredAt=_iso(debt.occurred_at),
+                date=date,
+                description=f"Utang (paninda) — {debt.name}",
+                lines=_lines(("receivables", amount, 0), ("sales", 0, amount)),
+            ))
+            cogs = sum(
+                product_cost.get(line.product_id, 0) * line.quantity
+                for line in debt.lines
+                if line.product_id
+            )
+            if cogs > 0:
+                entries.append(JournalEntryOut(
+                    id=f"debt-cogs-{debt.id}",
+                    occurredAt=_iso(debt.occurred_at),
+                    date=date,
+                    description=f"Cost of utang items — {debt.name}",
+                    lines=_lines(("cogs", cogs, 0), ("inventory", 0, cogs)),
+                ))
+        else:
+            entries.append(JournalEntryOut(
+                id=f"debt-{debt.id}",
+                occurredAt=_iso(debt.occurred_at),
+                date=date,
+                description=f"Utang (pera) — {debt.name}",
+                lines=_lines(("receivables", amount, 0), ("cash", 0, amount)),
+            ))
 
     # ── 3. Expenses ───────────────────────────────────────────────────────────
     expenses = db.query(Expense).filter(Expense.owner_id == owner_id).all()
@@ -137,6 +210,7 @@ def get_journal(
             account = "expense"
         entries.append(JournalEntryOut(
             id=f"expense-{expense.id}",
+            occurredAt=_iso(expense.occurred_at),
             date=date,
             description=f"Expense — {expense.name or expense.details or 'Store expense'}",
             lines=_lines(
@@ -155,6 +229,7 @@ def get_journal(
         date = restock.stock_date
         entries.append(JournalEntryOut(
             id=f"restock-{restock.id}",
+            occurredAt=_iso(restock.recorded_at),
             date=date,
             description=f"Restock — {restock.item_name}",
             lines=_lines(
@@ -169,6 +244,7 @@ def get_journal(
         date = _manila_date(sd.occurred_at)
         entries.append(JournalEntryOut(
             id=f"storedebt-{sd.id}",
+            occurredAt=_iso(sd.occurred_at),
             date=date,
             description=f"Purchased on credit — {sd.name}",
             lines=_lines(
@@ -185,6 +261,7 @@ def get_journal(
         date = _manila_date(sdp.occurred_at)
         entries.append(JournalEntryOut(
             id=f"sdp-{sdp.id}",
+            occurredAt=_iso(sdp.occurred_at),
             date=date,
             description=f"Supplier payment — {sd.name if sd else 'Supplier'}",
             lines=_lines(
@@ -193,6 +270,63 @@ def get_journal(
             ),
         ))
 
+    # ── 7. Manual cash movements (Add Cash on the dashboard) ─────────────────
+    #   Positive = owner put cash in  → Debit Cash, Credit Capital
+    #   Negative = owner took cash out → Debit Capital, Credit Cash
+    movements = db.query(CashMovement).filter(CashMovement.owner_id == owner_id).all()
+    for m in movements:
+        amount = m.amount_centavos or 0
+        if amount == 0:
+            continue
+        date = _manila_date(m.occurred_at)
+        if amount > 0:
+            lines = _lines(("cash", amount, 0), ("capital", 0, amount))
+            description = "Cash added to register"
+        else:
+            lines = _lines(("capital", -amount, 0), ("cash", 0, -amount))
+            description = "Cash withdrawn from register"
+        entries.append(JournalEntryOut(
+            id=f"cashmove-{m.id}", date=date, description=description, lines=lines,
+            occurredAt=_iso(m.occurred_at),
+        ))
+
+    # ── 8. Business assets ───────────────────────────────────────────────────
+    #   Cash On Hand (classification "current") is the owner's opening cash /
+    #   capital contribution → Debit Cash, Credit Capital.
+    #   Equipment / furniture is bought with store cash
+    #   → Debit Store Equipment & Fixtures, Credit Cash.
+    #   Deleted assets are excluded; an edited asset posts at its current value.
+    assets = db.query(Asset).filter(
+        Asset.owner_id == owner_id, Asset.is_deleted == False,
+    ).all()
+    for a in assets:
+        value = a.value_centavos or 0
+        if value <= 0:
+            continue
+        classification = getattr(a.classification, "value", a.classification)
+        if classification == "current":
+            lines = _lines(("cash", value, 0), ("capital", 0, value))
+            description = f"Cash on hand — {a.name}"
+        else:
+            lines = _lines(("equipment", value, 0), ("cash", 0, value))
+            description = f"Asset purchased — {a.name}"
+        entries.append(JournalEntryOut(
+            id=f"asset-entry-{a.id}", date=a.recorded_date, description=description, lines=lines,
+            occurredAt=_iso(a.created_at),
+        ))
+
+    return entries
+
+
+@router.get("/journal", response_model=List[JournalEntryOut])
+def get_journal(
+    from_date: Optional[str] = Query(None, description="YYYY-MM-DD (Asia/Manila)"),
+    to_date: Optional[str] = Query(None, description="YYYY-MM-DD (Asia/Manila)"),
+    db: Session = Depends(get_db),
+    current_user=Depends(require_role("owner")),
+):
+    entries = build_journal_entries(db, current_user["db_id"])
+
     # ── Filter by date range ─────────────────────────────────────────────────
     if from_date:
         entries = [e for e in entries if e.date >= from_date]
@@ -200,5 +334,9 @@ def get_journal(
         entries = [e for e in entries if e.date <= to_date]
 
     # Sort by date ascending (journal order)
-    entries.sort(key=lambda e: (e.date, e.id))
+    # Chronological: by Manila date, then by the time the transaction happened.
+    # The sort is stable, so entries with the same timestamp (a sale and its
+    # cost-of-sale entry) keep their posting order. Entries without a
+    # timestamp go last within their day.
+    entries.sort(key=lambda e: (e.date, e.occurredAt is None, e.occurredAt or ""))
     return entries

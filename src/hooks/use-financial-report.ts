@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { useAuthFlow } from '@/state/auth-flow';
 import { financialRepositoryFromEntries } from '@/services/financial';
 import { getJournalEntries } from '@/services/inventory';
@@ -15,7 +15,7 @@ export function useFinancialReport(kind: ReportKind) {
   const { store } = useInventory();
   const quickAdd = useQuickAdd();
   const { addedCentavos } = useCashRegister();
-  const sessionStartRef = useRef(new Date().toISOString());
+  const [sessionStart] = useState(() => new Date().toISOString());
 
   // Get the owner's real store name from the profile snapshot.
   const profiles = useProfileSnapshot();
@@ -31,12 +31,11 @@ export function useFinancialReport(kind: ReportKind) {
       payablePayments: quickAdd.payables.payments,
       products: store.products,
       cashAddedCentavos: addedCentavos,
-      cashAddedAt: sessionStartRef.current,
+      cashAddedAt: sessionStart,
     };
     return buildLocalJournalEntries(input);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owner?.id, store.pos?.sales, store.receivablePayments, store.products,
-      quickAdd.records, quickAdd.payables.payments, addedCentavos]);
+      quickAdd.records, quickAdd.payables.payments, addedCentavos, sessionStart]);
 
   const [filters, dispatch] = useReducer(reportFilterReducer, undefined, () => {
     const today = presetSelection('today'); return { draft: today, applied: { ...today } };
@@ -53,26 +52,22 @@ export function useFinancialReport(kind: ReportKind) {
     let current = true;
 
     async function fetchAndBuild() {
-      // Determine date range for the backend query (from ReportSelection's date-only strings).
-      const fromDate = filters.applied.from || undefined;
-      const toDate = filters.applied.to || undefined;
-
-      // Fetch real journal entries from the backend.
-      let backendEntries: JournalEntry[] = [];
-      try {
-        const apiEntries = await getJournalEntries(fromDate, toDate);
-        backendEntries = apiEntries.map(e => ({
-          id: e.id,
-          date: e.date,
-          description: e.description,
-          lines: e.lines,
-        }));
-      } catch (err) {
-        console.warn('[TindaHand] Backend journal fetch failed, falling back to local only:', err);
+      // Confirmed (backend) owners: the backend journal is the single source of
+      // truth. Sales, collections, expenses, cash movements and Business Assets
+      // are all persisted server-side, so merging local in-session entries (or
+      // demo seeds such as the sample receivable payments) would double-count
+      // them — e.g. a negative Accounts Receivable or Cash that disagrees with
+      // the Dashboard's Pera sa Kaha.
+      // Fetch everything up to the selected "to" date (no lower bound) so
+      // ledger opening balances and the cumulative Balance Sheet are correct.
+      let allEntries: readonly JournalEntry[];
+      if (owner?.mode === 'confirmed') {
+        const apiEntries = await getJournalEntries(undefined, filters.applied.to || undefined);
+        allEntries = apiEntries.map(e => ({ id: e.id, date: e.date, description: e.description, lines: e.lines, occurredAt: e.occurredAt ?? undefined }));
+      } else {
+        // Mock / preview / offline-grace sessions have no backend ledger; use local state.
+        allEntries = localEntries;
       }
-
-      // Merge backend entries with any local in-session entries not yet persisted.
-      const allEntries: readonly JournalEntry[] = [...backendEntries, ...localEntries];
       const repo = financialRepositoryFromEntries(allEntries, storeName);
       const value = await repo.getReport(owner, kind, filters.applied);
       return value;

@@ -7,7 +7,8 @@ export type AccountCategory = 'current-asset' | 'non-current-asset' | 'liability
 export type FinancialAccount = { id: string; name: string; category: AccountCategory; normal: 'debit' | 'credit' };
 export type JournalLine = { accountId: string; debit: number; credit: number };
 /** Only posted, saved entries reach this read model. Monetary values are integer centavos. */
-export type JournalEntry = { id: string; date: string; description: string; lines: readonly JournalLine[] };
+/** occurredAt (ISO-8601) orders entries within a day; entries without one sort last in their day. */
+export type JournalEntry = { id: string; date: string; description: string; lines: readonly JournalLine[]; occurredAt?: string };
 // TODO(backend): Verify financial report types against the approved accounting API schema.
 // - Method/Action: GET / Read a financial report by kind and period
 // - Expected Input/Payload: ReportKind and ReportSelection with date-only from/to values

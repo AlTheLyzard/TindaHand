@@ -269,6 +269,7 @@ export interface ApiJournalEntry {
   date: string;        // YYYY-MM-DD (Asia/Manila)
   description: string;
   lines: ApiJournalLine[];
+  occurredAt?: string | null; // UTC ISO-8601, orders entries within a day
 }
 
 /** Fetch real journal entries from the backend for the given date range. */

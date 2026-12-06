@@ -1,11 +1,12 @@
 import {
   applyInventoryAction,
   applyOperatorPosAction,
+  getAssets,
   getProducts,
   loadMockInventory,
 } from '@/services/inventory';
 import { useAuthFlow } from '@/state/auth-flow';
-import type { InventoryProduct } from '@/types/inventory';
+import type { AssetClassification, BusinessAsset, InventoryProduct } from '@/types/inventory';
 import type { Customer } from '@/types/pos';
 import { inventoryReducer, type InventoryAction, type InventoryStore } from '@/utils/inventory';
 import { customerNameKey } from '@/utils/pos-checkout';
@@ -36,8 +37,42 @@ function mapApiProduct(p: ReturnType<typeof Object.assign> & { id: string; name:
 
 function SessionInventory({ children }: { children: ReactNode }) {
   const auth = useAuthFlow();
-  const [store, setStore] = useState<InventoryStore>(() => loadMockInventory());
+  // Confirmed (backend) owners start with NO Business Assets: the demo
+  // Cash On Hand / Shelves / Refrigerator fixtures are for mock sessions only
+  // (Issue #4). Their real assets are loaded from the API below.
+  const ownerConfirmed = auth.owner?.mode === 'confirmed';
+  const [store, setStore] = useState<InventoryStore>(() => {
+    const initial = loadMockInventory();
+    return ownerConfirmed ? { ...initial, assets: [] } : initial;
+  });
   const current = useRef(store);
+
+  // Load the owner's real Business Assets. An empty array is a valid answer
+  // (a new store has none); keep current state only if the call fails.
+  useEffect(() => {
+    if (!ownerConfirmed || !auth.deviceSession || auth.deviceSession.locked) return;
+    let cancelled = false;
+    getAssets().then(apiAssets => {
+      if (cancelled) return;
+      const assets: BusinessAsset[] = apiAssets.map(asset => ({
+        id: asset.id,
+        name: asset.name,
+        valueCentavos: asset.valueCentavos,
+        usefulLifeYears: asset.usefulLifeYears,
+        classification: asset.classification as AssetClassification,
+        recordedDate: asset.recordedDate,
+      }));
+      setStore(previous => {
+        const next = { ...previous, assets };
+        current.current = next;
+        return next;
+      });
+    }).catch(() => {
+      // Offline or server error — keep whatever is already in state.
+    });
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.deviceSession?.id, ownerConfirmed]);
 
   /** Fetch products from the API and replace the store's product list with the result. */
   const refetchProducts = useCallback(async () => {

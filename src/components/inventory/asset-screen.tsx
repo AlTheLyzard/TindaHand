@@ -18,6 +18,7 @@ import { InvCard, InvField, InventoryFrame, InvText, inventoryIllustrations } fr
 import { AssetClassificationField } from './asset-classification-field';
 import { useInventory } from '@/state/inventory';
 import { useCashRegister } from '@/state/cash-register';
+import { useAuthFlow } from '@/state/auth-flow';
 import { createAsset, updateAsset as updateAssetApi, deleteAsset as deleteAssetApi } from '@/services/inventory';
 import type { AssetClassification, BusinessAsset } from '@/types/inventory';
 import { assetLabels, todayInManila } from '@/utils/inventory';
@@ -35,6 +36,7 @@ export function AssetScreen() {
   useTranslation();
   const { id, mode } = useLocalSearchParams<{ id?: string; mode?: string }>();
   const { store, dispatch, setFeedback } = useInventory();
+  const { owner } = useAuthFlow();
   const cashRegister = useCashRegister();
   const cashToken = useRef(cashRegister.begin());
   const preview = useContentPreview();
@@ -129,9 +131,12 @@ export function AssetScreen() {
     }
 
     if (dispatch({ type: 'saveAsset', asset: record })) {
-      // When adding Cash On Hand, mirror the amount into the cash register so
-      // the dashboard "Pera sa Kaha" total and the financial journal both reflect it.
-      if (adding && record.classification === 'current') {
+      // Confirmed (backend) owners: the persisted asset itself posts
+      // "Debit Cash / Credit Capital" in the backend journal, which is also what
+      // the Dashboard's Pera sa Kaha is computed from. Recording an extra cash
+      // movement here would add the amount twice (Issue #7), so only mirror into
+      // the local cash register for mock/preview sessions without a backend ledger.
+      if (adding && record.classification === 'current' && owner?.mode !== 'confirmed') {
         const centavosStr = (record.valueCentavos / 100).toFixed(2);
         void cashRegister.add(cashToken.current, centavosStr);
       }

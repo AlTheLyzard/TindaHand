@@ -550,3 +550,4 @@ class JournalEntryOut(BaseModel):
     date: str          # YYYY-MM-DD (Asia/Manila)
     description: str
     lines: List[JournalLineOut]
+    occurredAt: Optional[str] = None  # UTC ISO-8601; orders entries within a day

@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, joinedload
 from database import get_db
 from auth import get_current_user, require_role
 from models import Sale, SaleLine, CustomerDebt, StoreDebt, StoreDebtPayment, CashMovement, Asset, Expense, DebtPayment, Restock
+from routers.financial import build_journal_entries, cash_balance_from_entries
 from schemas import (
     DashboardSummary, TopProduct,
     CashMovementOut, CashMovementCreate,
@@ -185,45 +186,7 @@ def dashboard_summary(
         if remaining > 0:
             payables_centavos += remaining
 
-    # Cash balance = current asset value from Assets table (Cash on Hand)
-    # Sum ALL current assets as initial capital — each one is a form of starting
-    # capital (Cash On Hand, Investment, Lotto winnings, etc.) that the owner
-    # declared before the store started operating.
-    current_assets = (
-        db.query(Asset)
-        .filter(
-            Asset.owner_id == owner_id,
-            Asset.classification == "current",
-            Asset.is_deleted == False,
-        )
-        .all()
-    )
-    # ── PERA SA KAHA = Cash account in the general journal ────────────────────
-    # Cash is DEBITED (dagdag) by:
-    #   • Sales received in cash/GCash (amount actually collected, not utang portion)
-    #   • Customer debt payments received (bayad sa utang)
-    #   • Manual cash additions (puhunan, deposito, etc.)
-    #   • Initial capital (asset value on record)
-    #
-    # Cash is CREDITED (bawas) by:
-    #   • Expenses (kuryente, water, supplies, etc.)
-    #   • Store debt payments made to suppliers/creditors (bayad sa 5-6, etc.)
-    #
-    # Note: Inventory restocks are NOT subtracted here because the Restock model
-    # only tracks quantity, not purchase cost. If a cost field is added later,
-    # subtract it here as cash out.
-
-    # Cash IN: sales received (excludes the still-unpaid utang portion of credit sales)
-    cash_sales = sum(s.total_centavos - s.remaining_centavos for s in all_sales)
-
-    # Cash IN: customer debt payments received (bayad sa utang — debit Cash, credit AR)
-    all_debt_payments = db.query(DebtPayment).filter(DebtPayment.owner_id == owner_id).all()
-    cash_from_debt_payments = sum(p.amount_centavos for p in all_debt_payments)
-
-    # Cash IN: manual cash additions (puhunan, etc.)
-    cash_movements = db.query(CashMovement).filter(CashMovement.owner_id == owner_id).all()
-    cash_added = sum(m.amount_centavos for m in cash_movements)
-
+    # ── Money-out components (also used for period-scoped totals below) ──────
     # Cash OUT: expenses (kuryente, water, operating costs — credit Cash)
     all_expenses = db.query(Expense).filter(Expense.owner_id == owner_id).all()
     total_expenses_centavos = sum(e.amount_centavos for e in all_expenses)
@@ -239,17 +202,12 @@ def dashboard_summary(
     all_restocks = db.query(Restock).filter(Restock.owner_id == owner_id).all()
     total_restock_costs_centavos = sum(r.cost_centavos for r in all_restocks if r.cost_centavos is not None)
 
-    # Pera sa Kaha = all Cash debits minus all Cash credits
-    initial_capital = sum(a.value_centavos for a in current_assets)
-    cash_balance = (
-        initial_capital
-        + cash_sales
-        + cash_from_debt_payments
-        + cash_added
-        - total_expenses_centavos
-        - total_store_debt_payments_centavos
-        - total_restock_costs_centavos
-    )
+    # Pera sa Kaha = all Cash debits minus all Cash credits, computed from the
+    # SAME journal entries that feed the General Journal / Ledger / Balance Sheet
+    # (sales, AR collections, expenses, restocks, supplier payments, manual cash
+    # movements, Cash On Hand assets and asset purchases). One source of truth,
+    # so the dashboard and Balance Sheet Cash can never drift apart.
+    cash_balance = cash_balance_from_entries(build_journal_entries(db, owner_id))
 
     # Money Out shown on dashboard = expenses + store debt payments + restock costs
     total_money_out_centavos = total_expenses_centavos + total_store_debt_payments_centavos + total_restock_costs_centavos

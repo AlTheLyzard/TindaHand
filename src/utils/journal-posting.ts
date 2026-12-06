@@ -76,6 +76,7 @@ export function postSaleEntries(
   entries.push({
     id: `local-sale-${sale.id}`,
     date,
+    occurredAt: sale.occurredAt,
     description: `POS Sale #${sale.id.slice(-8)}`,
     lines: revenueLines,
   });
@@ -91,6 +92,7 @@ export function postSaleEntries(
     entries.push({
       id: `local-cogs-${sale.id}`,
       date,
+      occurredAt: sale.occurredAt,
       description: `Cost of sale #${sale.id.slice(-8)}`,
       lines: lines(
         ['cogs', costCentavos, 0],
@@ -123,6 +125,7 @@ export function postQuickAddEntry(record: QuickAddRecord): JournalEntry | null {
     return {
       id: `local-expense-${record.id}`,
       date,
+      occurredAt: record.occurredAt,
       description: `Expense – ${record.name}`,
       lines: lines([debitAccount, amount, 0], ['cash', 0, amount]),
     };
@@ -132,6 +135,7 @@ export function postQuickAddEntry(record: QuickAddRecord): JournalEntry | null {
     return {
       id: `local-cashdebt-${record.id}`,
       date,
+      occurredAt: record.occurredAt,
       description: `Cash lent – ${record.name}`,
       lines: lines(['receivables', amount, 0], ['cash', 0, amount]),
     };
@@ -142,6 +146,7 @@ export function postQuickAddEntry(record: QuickAddRecord): JournalEntry | null {
     return {
       id: `local-storedebt-${record.id}`,
       date,
+      occurredAt: record.occurredAt,
       description: `Store debt – ${record.name}`,
       lines: lines(['inventory', amount, 0], ['payables', 0, amount]),
     };
@@ -151,6 +156,7 @@ export function postQuickAddEntry(record: QuickAddRecord): JournalEntry | null {
     return {
       id: `local-asset-${record.id}`,
       date,
+      occurredAt: record.occurredAt,
       description: `Asset purchased – ${record.name}`,
       lines: lines(['equipment', amount, 0], ['cash', 0, amount]),
     };
@@ -168,6 +174,7 @@ export function postReceivablePaymentEntry(payment: ReceivablePayment): JournalE
   return {
     id: `local-recv-${payment.id}`,
     date,
+    occurredAt: payment.occurredAt,
     description: `Customer payment received`,
     lines: lines(['cash', payment.amountCentavos, 0], ['receivables', 0, payment.amountCentavos]),
   };
@@ -182,6 +189,7 @@ export function postPayablePaymentEntry(payment: PayablePayment): JournalEntry {
   return {
     id: `local-payable-${payment.id}`,
     date,
+    occurredAt: payment.occurredAt,
     description: `Store debt payment`,
     lines: lines(['payables', payment.amountCentavos, 0], ['cash', 0, payment.amountCentavos]),
   };
@@ -195,6 +203,7 @@ export function postCashAddedEntry(amountCentavos: number, occurredAt: string): 
   return {
     id: `local-cashadd-${occurredAt}`,
     date: manilaDate(occurredAt),
+    occurredAt,
     description: `Cash added to register`,
     lines: lines(['cash', amountCentavos, 0], ['capital', 0, amountCentavos]),
   };
